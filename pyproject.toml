@@ -37,7 +37,7 @@ Issues = "https://github.com/hmorao95/bancaditalia-client/issues"
 [project.scripts]
 # cli(), not main(): main returns the command's value, which sys.exit in the
 # console-script wrapper would echo to stderr and turn into exit status 1.
-bancaditalia = "bancaditalia.__main__:cli"
+bancaditalia = "bancaditalia.cli:cli"
 
 [project.optional-dependencies]
 # as_polars=True output; pyarrow (for the conversion) is already a runtime dependency.
@@ -204,7 +204,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"src/bancaditalia/__main__.py" = [
+"src/bancaditalia/cli.py" = [
     "any-type", # main() returns whatever the Fire-dispatched subcommand returns
 ]
 "examples/*" = [

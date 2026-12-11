@@ -27,13 +27,14 @@ Layout:
     and the parsing of its legend, structure, domain and data files into
     frames.
   - `exceptions.py`: `BdIError` and its subclasses.
-  - `_version.py`: `__version__`, in its own module so the client can put it
-    in the User-Agent.
-  - `__main__.py`: the Fire CLI (`BdICLI`; `main`, which returns the command's
-    value for callers and tests; `cli`, the console-script entry point, which
-    switches piped stdout and stderr to UTF-8 and returns `None` so a
-    successful command exits 0); also enables `python -m bancaditalia`.
-  - `__init__.py`: re-exports the public API; `py.typed` marks it typed.
+  - `cli.py`: the Fire CLI (`BdICLI`; `main`, which returns the command's
+    value for callers and tests; `cli`, the console-script entry point
+    (`bancaditalia.cli:cli`), which switches piped stdout and stderr to UTF-8
+    and returns `None` so a successful command exits 0).
+  - `__main__.py`: only runs `cli()`, for `python -m bancaditalia`.
+  - `__init__.py`: re-exports the public API and defines `__version__` (the
+    client imports it when a client is built, for the User-Agent); `py.typed`
+    marks the package typed.
 - `tests/`: network-mocked pytest suite; `tests/fixtures/` holds trimmed real
   answers of the service recorded on 2026-12-11 (see `NOTICE.md` there).
   `test_live.py` is the one live smoke test, deselected by default.
@@ -248,7 +249,7 @@ apart, plus the documentation pages and the live smoke runs.
   object type, language, status); unregistered URLs fail the test.
 - `make_zip` builds a small synthetic archive in memory for layouts the
   fixtures lack (non-time-series tables, structure-only metadata).
-- CLI tests drive `bancaditalia.__main__.main([...])` with an argv list.
+- CLI tests drive `bancaditalia.cli.main([...])` with an argv list.
 - The autouse fixtures patch wrapkit's sleeps, reset the shared throttle and
   point the home directory at a temporary folder.
 - Add tests for every new behavior; keep coverage healthy.
@@ -278,7 +279,7 @@ Credit the source in `tests/fixtures/NOTICE.md` for any new fixture.
   1. move the `[Unreleased]` changelog items under a new `## [X.Y.Z] - <date>`
      section and update the compare links at the bottom;
   2. bump the version in **`pyproject.toml`**, **`CITATION.cff`** (`version` and
-     `date-released`), **`src/bancaditalia/_version.py`** (`__version__`), the
+     `date-released`), **`src/bancaditalia/__init__.py`** (`__version__`), the
      README citation line, and **`uv.lock`** (`uv lock`);
   3. commit, push, wait for CI;
   4. `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.

@@ -21,7 +21,7 @@ Key reminders for this repo:
 - No cache, and never retry or work around a `BlockedError` (the bank's web
   firewall).
 - Releases bump the version in `pyproject.toml`, `CITATION.cff`,
-  `src/bancaditalia/_version.py`, the README citation and `uv.lock` together.
+  `src/bancaditalia/__init__.py`, the README citation and `uv.lock` together.
 - Citation and data terms: keep `CITATION.cff`, the README citation and the
   README "Data and terms" section up to date; the data are CC BY 4.0, credit
   the Banca d'Italia.
