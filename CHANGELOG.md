@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-11
+
+### Added
+
+- `BdIClient`, a typed wrapper over the export (A2A) service of the Banca
+  d'Italia statistical database
+  (`https://a2a.bancaditalia.it/infostat/dataservices/export`), in English or
+  Italian (`lang="en"` or `"it"`), usable as a context manager.
+- `get_observations()`: the time series of one or more statistical tables in
+  the tidy shape shared with the author's other wrappers (`date`, `table`,
+  `series_code`, `description`, `value`, `unit`), one `ALL` request per table,
+  with a `series` filter, `start` / `end` bounds, `wide=True` and
+  `as_polars=True`. Dates are the first day of each period; units carry the
+  scale when it is a multiplier ("Euros (Millions)").
+- `get_publication()`: every time-series table of a publication in one
+  request; `PUBLICATIONS` lists the codes the BDS user manual names.
+- `list_series()`, `get_structure()` and `get_domains()`: a table's or
+  publication's legend, structure and domains as DataFrames.
+- `read_tables()` (data files as they are, for tables that are not time
+  series), `export()` (an unpacked archive as an `Export`), `download()` and
+  `download_bytes()` (the archive unchanged) and `url()`.
+- `to_csv()`, `to_excel()` and `to_parquet()`, written through
+  `wrapkit.io.write_frame`.
+- `update_csv()` (incremental, picking up revisions at any date) and
+  `new_observations()`.
+- Retries with backoff and a one-request-every-five-seconds throttle
+  (`RATE_LIMIT`; no published limit). No answer cache. A rejection by the
+  bank's web firewall raises `BlockedError` without retrying.
+- `BdIError`, `BdIHTTPError`, `NotFoundError` and `BlockedError`.
+- The `bancaditalia` command line (python-fire): `publications`, `series`,
+  `structure`, `domains`, `observations`, `publication`, `to-csv`,
+  `to-excel`, `to-parquet`, `update-csv`, `new-observations` and `download`,
+  with `--lang`, `--log-level`, `--log-file` and `--requests-per-second`;
+  piped output is UTF-8.
+- Network-free test suite on trimmed recorded answers, one opt-in live smoke
+  test, Sphinx docs, CI, docs and release-triggered publish workflows.
+
+[Unreleased]: https://github.com/hmorao95/bancaditalia-client/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/hmorao95/bancaditalia-client/releases/tag/v0.1.0

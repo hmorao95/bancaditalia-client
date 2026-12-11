@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "bancaditalia-client: A typed Python wrapper for the Banca d'Italia statistical database"
+abstract: >-
+  A typed Python wrapper for the export service of the Banca d'Italia
+  statistical database (BDS) that fetches statistical tables and whole
+  publications with their legend, structure and domains, and returns them as
+  tidy pandas DataFrames.
+type: software
+authors:
+  - family-names: "Morão"
+    given-names: "Hugo"
+    email: "132693995+hmorao95@users.noreply.github.com"
+version: "0.1.0"
+date-released: "2026-12-11"
+license: MIT
+repository-code: "https://github.com/hmorao95/bancaditalia-client"
+url: "https://github.com/hmorao95/bancaditalia-client"
+keywords:
+  - statistics
+  - italy
+  - banca d'italia
+  - central bank
+  - time series
