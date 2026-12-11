@@ -21,7 +21,7 @@ import responses
 import wrapkit.http
 
 from bancaditalia import BdIClient
-from bancaditalia.__main__ import _CLI_HANDLER_FLAG
+from bancaditalia.cli import _CLI_HANDLER_FLAG
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

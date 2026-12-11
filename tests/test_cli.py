@@ -8,8 +8,8 @@ import sys
 import pytest
 import responses
 
-import bancaditalia.__main__ as cli_module
-from bancaditalia.__main__ import _series, cli, main
+import bancaditalia.cli as cli_module
+from bancaditalia.cli import _series, cli, main
 from tests.conftest import BMK, BTP10, FPI, add_route
 
 
@@ -155,3 +155,10 @@ def test_utf8_pipes(monkeypatch):
     cli_module._utf8_pipes()
     assert piped.encoding == "utf-8"
     assert console.encoding == "cp1252"
+
+
+def test_module_entry_point_runs_cli():
+    """``python -m bancaditalia`` runs the same ``cli`` as the console script."""
+    import bancaditalia.__main__ as module_main
+
+    assert module_main.cli is cli

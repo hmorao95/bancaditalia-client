@@ -39,6 +39,6 @@ Exceptions
 Command line
 ------------
 
-.. autofunction:: bancaditalia.__main__.main
+.. autofunction:: bancaditalia.cli.main
 
-.. autofunction:: bancaditalia.__main__.cli
+.. autofunction:: bancaditalia.cli.cli

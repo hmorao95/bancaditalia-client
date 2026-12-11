@@ -30,7 +30,6 @@ from wrapkit.incremental import read_existing, select_new, upsert
 from wrapkit.io import write_frame
 from wrapkit.log import package_logger
 
-from bancaditalia._version import __version__
 from bancaditalia.exceptions import BdIHTTPError, BlockedError, NotFoundError
 from bancaditalia.models import TIDY_DIMS, ZIP_MAGIC, Export
 
@@ -169,6 +168,8 @@ class BdIClient:
             RateLimitError: If ``requests_per_second`` is faster than
                 :data:`RATE_LIMIT` (``wrapkit.http.RateLimitError``).
         """  # ruff: ignore[extraneous-docstring-exception] - RateLimitError propagates from wrapkit Throttle
+        from bancaditalia import __version__
+
         language = str(lang).strip().lower()
         if language not in LANGUAGES:
             msg = f"lang must be one of {', '.join(LANGUAGES)}, got {lang!r}."
