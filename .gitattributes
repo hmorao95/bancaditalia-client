@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Recorded answers of the service, compared byte for byte by the tests.
+*.zip binary

@@ -101,6 +101,14 @@ with `uv run pytest -m live` (one request). The docs build runs in its own
 workflow (`.github/workflows/docs.yml`). `docs/usage.md` mirrors the README
 from "Usage" to "Errors": keep them in step when a feature changes.
 
+`uvx pre-commit run --all-files` runs the hooks in `.pre-commit-config.yaml`
+(install them once with `uvx pre-commit install`). Besides ruff, codespell,
+mypy, ty and the whitespace checks, they validate `pyproject.toml`
+(validate-pyproject), keep `uv.lock` in step with it (uv-lock), and check the
+workflows with zizmor, actionlint and check-github-workflows. Every hook is
+pinned to a commit SHA; the ruff and codespell hooks match the versions in
+`uv.lock`.
+
 Do not weaken the gate to make it pass. Fix the code, or if a rule is genuinely
 wrong for a case, add a narrowly-scoped ignore with a comment explaining why.
 Italian words that codespell mistakes for typos go in
@@ -130,6 +138,36 @@ Italian words that codespell mistakes for typos go in
   them from environment variables; never commit, log or cache them.
 - **Line length**: formatter targets 88; `E501` allows up to 150.
 - **Imports**: fire is imported lazily (inside wrapkit's `run`) on purpose.
+
+## Writing for human readers
+
+Code comments, docstrings, docs, changelog entries, commit messages and PR
+descriptions are read later by people who were not in the session that wrote
+them. Write for those readers.
+
+- Base public text on the final code and on facts you have checked. Describe
+  the behaviour a user sees, or the problem being fixed, before the
+  implementation, and use the real names of functions, files and parameters.
+- Leave out abandoned approaches, intermediate edits, tool use, the local
+  commands you ran, branch or draft status and the history of the session,
+  unless the reader needs them to understand the change.
+- A PR description says what changed and why. Do not list the checks CI
+  already runs; do mention what CI cannot show, such as a run against the live
+  service or a decision about the data terms.
+- Keep existing comments that are still useful; change them only when the
+  change makes them wrong.
+- Before finishing, reread every text you changed as someone who has none of
+  the session's context.
+
+## Code review
+
+- Be thorough: report bugs, regressions, weak or missing tests, unclear code,
+  needless complexity and departures from this guide.
+- Number the findings and order them by severity. Give the file and line for
+  each, and mark it blocking or non-blocking.
+- Review the change, not the codebase: do not report unrelated issues that
+  were there before it. Do not hold human authors to rules meant only for
+  agent sessions.
 
 ## The API, as found
 
@@ -244,7 +282,8 @@ apart, plus the documentation pages and the live smoke runs.
 
 ## Tests
 
-- Never hit the network. Register routes with `responses` through
+- Never hit the network. HTTP is stubbed with `responses`, serving the
+  trimmed recorded archives in `tests/fixtures/`. Register routes through
   `tests/conftest.py`'s `add_route` (code, fixture file or bytes, content,
   object type, language, status); unregistered URLs fail the test.
 - `make_zip` builds a small synthetic archive in memory for layouts the
