@@ -101,8 +101,9 @@ DEP002 = ["pyarrow", "polars"]
 [tool.codespell]
 skip = "*.lock,.git,.venv,*.csv,*.xlsx,_build,tests/fixtures"
 # Codes of the service that codespell mistakes for English typos: the "FPR"
-# publication code and the Italian "scala" (scale) variable.
-ignore-words-list = "fpr,scala"
+# publication code, the Italian "scala" (scale) variable, and the Italian
+# "Serie" (series) and "NORMALE" (normal) in the export headers AGENTS.md quotes.
+ignore-words-list = "fpr,scala,serie,normale"
 
 # --------------------------------------------------------------------------- #
 # interrogate (docstring coverage)
