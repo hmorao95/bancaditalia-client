@@ -20,7 +20,9 @@ python-fire CLI.
 Layout:
 
 - `src/bancaditalia/`: the package.
-  - `client.py`: `BdIClient`, the HTTP layer (the single `download_bytes`
+  - `client.py`: `BdIClient`, a subclass of wrapkit's `BaseClient` (which
+    brings the session, `close` and `with`, the User-Agent, the timeout, the
+    retries and the throttle), the HTTP layer (the single `download_bytes`
     choke point), the public methods, and the bound, wide and incremental
     helpers; `PUBLICATIONS` and `RATE_LIMIT`.
   - `models.py`: `Export`, an unpacked archive (nested archives included),
@@ -32,9 +34,8 @@ Layout:
     (`bancaditalia.cli:cli`), which switches piped stdout and stderr to UTF-8
     and returns `None` so a successful command exits 0).
   - `__main__.py`: only runs `cli()`, for `python -m bancaditalia`.
-  - `__init__.py`: re-exports the public API and defines `__version__` (the
-    client imports it when a client is built, for the User-Agent); `py.typed`
-    marks the package typed.
+  - `__init__.py`: re-exports the public API and defines `__version__`;
+    `py.typed` marks the package typed.
 - `tests/`: network-mocked pytest suite; `tests/fixtures/` holds trimmed real
   answers of the service recorded on 2026-12-11 (see `NOTICE.md` there).
   `test_live.py` is the one live smoke test, deselected by default.
@@ -42,8 +43,8 @@ Layout:
 - `examples/`: runnable examples (they call the live service).
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-from PyPI (`wrapkit>=0.7,<0.8` in `pyproject.toml`): the package logger and
-CLI logging, the CLI runner (`wrapkit.cli.run`) and `as_text`, retries, the
+from PyPI (`wrapkit>=0.7,<0.8` in `pyproject.toml`): the client base class
+(`wrapkit.client.BaseClient`), the package logger and CLI logging, the CLI runner (`wrapkit.cli.run`) and `as_text`, retries, the
 throttle and the User-Agent, the tidy shape's column order/dtypes/sort, period
 bounds (`period_start`/`period_end`), polars conversion, the incremental
 helpers (`read_existing`, `select_new`, `upsert`) and every frame write
@@ -127,9 +128,13 @@ Italian words that codespell mistakes for typos go in
   `BdIHTTPError`; a malformed success answer or an invalid argument is a
   `ValueError`.
 - **HTTP**: every request goes through `BdIClient.download_bytes`: URL
-  validation, wrapkit's `get_with_retries` with the shared `Throttle`
-  (`RATE_LIMIT`, one request every five seconds, no published limit) and the
-  wrappers' User-Agent, then error mapping. Never retry or work around a
+  validation, then `BaseClient._send`, which waits on the shared throttle
+  (`RATE_LIMIT`, one request every five seconds, no published limit; keyed by
+  the base URL's host and port, `_throttle_key`), retries with
+  `RETRY_POLICY` and sends the wrappers' User-Agent, even through a caller's
+  session (`force_user_agent`). `_check` lets every answer through, and
+  `download_bytes` maps the errors itself, because they carry the code and
+  the URL it asked for. `_announce` logs `GET <path below /export/>`. Never retry or work around a
   `BlockedError`.
 - **Cache**: none, by the owner's rule and because answers are binary ZIP
   archives (wrapkit's `DiskCache` stores JSON). `download()` is the way to
@@ -289,8 +294,11 @@ apart, plus the documentation pages and the live smoke runs.
 - `make_zip` builds a small synthetic archive in memory for layouts the
   fixtures lack (non-time-series tables, structure-only metadata).
 - CLI tests drive `bancaditalia.cli.main([...])` with an argv list.
-- The autouse fixtures patch wrapkit's sleeps, reset the shared throttle and
-  point the home directory at a temporary folder.
+- `tests/conftest.py` loads `wrapkit.testing` (`pytest_plugins`); its autouse
+  fixtures turn on `wrapkit_sleeps` (sleeps recorded, not slept; the clock
+  moves only by them), `wrapkit_fresh_throttles` (fresh throttle state) and
+  `isolated_home` (a temporary home directory); `cli_logger_fixture` undoes
+  any CLI logging setup after each test.
 - Add tests for every new behavior; keep coverage healthy.
 
 ## Dependencies

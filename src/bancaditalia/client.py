@@ -18,26 +18,26 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, overload
+from typing import TYPE_CHECKING, Any, Literal, overload, override
 from urllib.parse import urlsplit
 
 import pandas as pd
-import requests
+from wrapkit.client import BaseClient
 from wrapkit.frames import as_polars as _to_polars
 from wrapkit.frames import empty_tidy, period_end, period_start, tidy_frame
-from wrapkit.http import RateLimit, RetryPolicy, Throttle, get_with_retries, user_agent
+from wrapkit.http import RateLimit, RetryPolicy
 from wrapkit.incremental import read_existing, select_new, upsert
 from wrapkit.io import write_frame
 from wrapkit.log import package_logger
 
-from bancaditalia.exceptions import BdIHTTPError, BlockedError, NotFoundError
+from bancaditalia.exceptions import BdIError, BdIHTTPError, BlockedError, NotFoundError
 from bancaditalia.models import TIDY_DIMS, ZIP_MAGIC, Export
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-    from typing import Self
 
     import polars as pl
+    import requests
 
 DEFAULT_BASE_URL = "https://a2a.bancaditalia.it/infostat/dataservices/export"
 
@@ -122,7 +122,7 @@ Content = Literal["DATA", "LEGEND", "DOMAIN", "STRUCTURE", "ALL"]
 ObjectType = Literal["CUBE", "PUBLICATION"]
 
 
-class BdIClient:
+class BdIClient(BaseClient):
     """A thin, typed wrapper over the Banca d'Italia statistical database.
 
     Example:
@@ -137,6 +137,19 @@ class BdIClient:
         with BdIClient(lang="it") as client:
             debt = client.get_publication("FPI")
     """
+
+    distribution = "bancaditalia-client"
+    project_url = "https://github.com/hmorao95/bancaditalia-client"
+    default_base_url = DEFAULT_BASE_URL
+    default_timeout = DEFAULT_TIMEOUT
+    rate_limit = RATE_LIMIT
+    retry_policy = RETRY_POLICY
+    logger = _log
+    error_class = BdIError
+    # Archives are bytes; the error pages are read by download_bytes.
+    response_encoding = None
+    # The client's User-Agent replaces the one of a session passed in.
+    force_user_agent = True
 
     def __init__(
         self,
@@ -168,50 +181,79 @@ class BdIClient:
             RateLimitError: If ``requests_per_second`` is faster than
                 :data:`RATE_LIMIT` (``wrapkit.http.RateLimitError``).
         """  # ruff: ignore[extraneous-docstring-exception] - RateLimitError propagates from wrapkit Throttle
-        from bancaditalia import __version__
-
         language = str(lang).strip().lower()
         if language not in LANGUAGES:
             msg = f"lang must be one of {', '.join(LANGUAGES)}, got {lang!r}."
             raise ValueError(msg)
         self.lang = language
-        # Strip a trailing slash so path joins never produce a double slash.
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-        # Reuse the caller's session when given; otherwise create one we own
-        # and are responsible for closing.
-        self._session = session or requests.Session()
-        self._owns_session = session is None
-        self._headers = {
-            "User-Agent": user_agent(
-                "bancaditalia-client",
-                __version__,
-                "https://github.com/hmorao95/bancaditalia-client",
-            )
-        }
-        # One throttle per host, shared by every client in the process, gates
-        # every request, retries included.
-        self._throttle = Throttle(
-            requests_per_second,
-            _log,
-            limit=RATE_LIMIT,
-            key=urlsplit(self.base_url).netloc or self.base_url,
+        # BaseClient owns the session (closed by close() and ``with`` when it
+        # created it), the User-Agent, the timeout, the retries and the
+        # throttle: one per host, shared by every client in the process,
+        # gating every request, retries included. It is given no cache
+        # folder: every call asks the service.
+        super().__init__(
+            # Strip a trailing slash so path joins never produce a double slash.
+            base_url=base_url.rstrip("/"),
+            timeout=timeout,
+            session=session,
+            requests_per_second=requests_per_second,
         )
 
-    def __enter__(self) -> Self:
-        """Return ``self`` for use in a ``with`` block."""
-        return self
+    @override
+    def _repr_fields(self) -> dict[str, object]:
+        """Show the language and the timeout in ``repr``.
 
-    def __exit__(self, *_exc: object) -> None:
-        """Close the session on context-manager exit."""
-        self.close()
+        Returns:
+            ``lang``, then BaseClient's fields (``timeout``).
+        """
+        return {"lang": self.lang, **super()._repr_fields()}
 
-    def close(self) -> None:
-        """Close the underlying HTTP session if this client created it."""
-        if self._owns_session:
-            self._session.close()
+    @override
+    def _throttle_key(self) -> str | None:
+        """Share the request budget by the base URL's host and port.
+
+        Returns:
+            The base URL's network location, or the base URL itself when it
+            has none.
+        """
+        return urlsplit(self.base_url).netloc or self.base_url
 
     # -- low-level ---------------------------------------------------------
+
+    @override
+    def _announce(
+        self,
+        method: str,
+        label: str,
+        pairs: list[tuple[str, Any]],
+        body: object = None,
+    ) -> None:
+        """Log a request at DEBUG as ``GET <path below /export/>``.
+
+        Args:
+            method: The HTTP method.
+            label: The export path (``EN/CSV/ALL/CUBE/BANKITALIA/DIFF/...``).
+            pairs: The query parameters (none: the path carries everything).
+            body: Always ``None``: every request is a GET.
+        """
+        del pairs, body
+        self.logger.debug("%s %s", method, label)
+
+    @override
+    def _check(self, resp: requests.Response, label: str) -> None:
+        """Leave every answer to :meth:`download_bytes`.
+
+        What an answer means depends on what was asked for: the web
+        firewall's rejection page may come with any status, a 400 names the
+        refused code, and a success must be a ZIP archive. The errors carry
+        the URL and the code, which only :meth:`download_bytes` knows, so it
+        reads every answer itself.
+
+        Args:
+            resp: The answer.
+            label: The export path.
+        """
+        del resp, label
 
     def url(
         self,
@@ -264,17 +306,7 @@ class BdIClient:
         code, kind, _ = _normalise(object_id, content, object_type)
         url = self.url(code, content=content, object_type=kind)
         label = urlsplit(url).path.rsplit("/export/", 1)[-1]
-        _log.debug("GET %s", label)
-        response = get_with_retries(
-            self._session,
-            url,
-            policy=RETRY_POLICY,
-            throttle=self._throttle,
-            logger=_log,
-            label=label,
-            timeout=self.timeout,
-            headers=self._headers,
-        )
+        response = self._send("GET", url, label=label)
         body = response.content
         if response.ok and body.startswith(ZIP_MAGIC):
             _log.debug("%s: %d bytes", label, len(body))
