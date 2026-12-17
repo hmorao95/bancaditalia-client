@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 
 import pandas as pd
@@ -79,6 +80,47 @@ def test_session_ownership():
     with BdIClient(session=session) as client:
         assert client._session is session
     assert not client._owns_session
+
+
+def test_repr_shows_language_and_timeout():
+    """``repr`` names the language and the timeout."""
+    with BdIClient(lang="it", timeout=30) as client:
+        assert repr(client) == "BdIClient(lang='it', timeout=30)"
+
+
+def test_throttle_is_shared_by_host_and_port():
+    """Clients of one host share a budget; the port is part of the host."""
+    with BdIClient() as client:
+        assert client._throttle_key() == "a2a.bancaditalia.it"
+    with BdIClient(base_url="https://localhost:8443/export/") as local:
+        assert local.base_url == "https://localhost:8443/export"
+        assert local._throttle_key() == "localhost:8443"
+
+
+@responses.activate
+def test_own_user_agent_wins_over_a_sessions(caplog):
+    """The client's User-Agent replaces a session's; the path is logged."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    session = requests.Session()
+    session.headers["User-Agent"] = "custom/1.0"
+    with (
+        BdIClient(session=session) as client,
+        caplog.at_level(logging.DEBUG, logger="bancaditalia"),
+    ):
+        client.download_bytes(BMK)
+    agent = responses.calls[0].request.headers["User-Agent"]
+    assert agent.startswith("Mozilla/5.0 (compatible; bancaditalia-client/")
+    assert "GET EN/CSV/ALL/CUBE/BANKITALIA/DIFF/BMK0100" in caplog.messages
+
+
+@responses.activate
+def test_connection_error_keeps_its_type(client):
+    """A dropped connection, once retries are spent, keeps its requests type."""
+    for _ in range(5):
+        responses.add(responses.GET, url(BMK), body=requests.ConnectionError("down"))
+    with pytest.raises(requests.ConnectionError, match="down"):
+        client.download_bytes(BMK)
+    assert len(responses.calls) == 5
 
 
 def test_publications_constant():
