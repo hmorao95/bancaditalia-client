@@ -44,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `__main__.py` to `cli.py`, and `__version__` from `_version.py`
   (removed) to `__init__.py`; the console script now targets
   `bancaditalia.cli:cli`. Public imports from `bancaditalia` are unchanged.
+- Every import carries a comment on what the module uses it for, and every
+  docstring summary starts with "This module", "This class", "This method" or
+  "This function".
 
 ### Security
 

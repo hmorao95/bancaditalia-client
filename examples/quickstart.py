@@ -1,12 +1,16 @@
-"""A runnable tour of bancaditalia-client (calls the live export service).
+"""
+This module is a runnable tour of bancaditalia-client (calls the live export service).
 
 Run with ``uv run python examples/quickstart.py``. It sends four requests, five
 seconds apart.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from bancaditalia import PUBLICATIONS, BdIClient
+from bancaditalia import (
+    PUBLICATIONS,  # For the publication codes
+    BdIClient,  # For the client the tour uses
+)
 
 YIELDS = "BMK0100"  # gross yields of the benchmark government bonds, monthly
 BTP10 = "MFN_BMK.M.020.922.0.EUR.210"  # the 10-year BTP

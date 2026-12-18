@@ -1,17 +1,18 @@
-"""Exception types raised by the :mod:`bancaditalia` package."""
+"""This module defines the exception types raised by the :mod:`bancaditalia` package."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
 
 class BdIError(Exception):
-    """Base class for all errors raised by this package."""
+    """This class is the base class for all errors raised by this package."""
 
 
 class BdIHTTPError(BdIError):
-    """Raised when the Banca d'Italia export service answers with an error status."""
+    """This class is raised when the Banca d'Italia export service answers with an error status."""
 
     def __init__(self, status_code: int, url: str, message: str = "") -> None:
-        """Store request context alongside the human-readable message.
+        """
+        This method stores request context alongside the human-readable message.
 
         Args:
             status_code: HTTP status code returned by the service.
@@ -31,7 +32,8 @@ class BdIHTTPError(BdIError):
 
 
 class NotFoundError(BdIHTTPError):
-    """Raised when the service refuses a table or publication code.
+    """
+    This class is raised when the service refuses a table or publication code.
 
     The service answers an unknown code with HTTP 400 and an HTML error page
     ("Richiesta non Valida"), the same answer as for a malformed request. The
@@ -39,7 +41,8 @@ class NotFoundError(BdIHTTPError):
     """
 
     def __init__(self, object_id: str, object_type: str, url: str) -> None:
-        """Record the refused code.
+        """
+        This method records the refused code.
 
         Args:
             object_id: The table or publication code that was asked for.
@@ -56,7 +59,8 @@ class NotFoundError(BdIHTTPError):
 
 
 class BlockedError(BdIError):
-    """Raised when the bank's web firewall rejects a request.
+    """
+    This class is raised when the bank's web firewall rejects a request.
 
     The firewall answers with an HTML page that says the URL was rejected and
     gives a support ID. The client does not retry or try to get past it: wait,
@@ -65,7 +69,8 @@ class BlockedError(BdIError):
     """
 
     def __init__(self, url: str, support_id: str | None = None) -> None:
-        """Record the rejected request.
+        """
+        This method records the rejected request.
 
         Args:
             url: URL that was rejected.

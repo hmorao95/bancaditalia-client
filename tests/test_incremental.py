@@ -1,17 +1,21 @@
-"""Tests for the incremental helpers: ``update_csv`` and ``new_observations``."""
+"""This module tests the incremental helpers: ``update_csv`` and ``new_observations``."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pandas as pd
-import pytest
-import responses
+import pandas as pd  # For reading the updated CSV
+import pytest  # For approximations and raised errors
+import responses  # For mocking the service
 
-from tests.conftest import BMK, BTP10, add_route
+from tests.conftest import (
+    BMK,  # For the benchmark table code
+    BTP10,  # For the ten-year BTP series
+    add_route,  # For registering a recorded answer
+)
 
 
 @responses.activate
 def test_update_csv_first_run_then_current(client, tmp_path):
-    """The first run writes everything; a second finds nothing new."""
+    """This function checks that the first run writes everything; a second finds nothing new."""
     add_route(BMK, "bmk0100_all_en.zip")
     path = tmp_path / "yields.csv"
     created = client.update_csv(path, BMK)
@@ -28,7 +32,7 @@ def test_update_csv_first_run_then_current(client, tmp_path):
 
 @responses.activate
 def test_update_csv_picks_up_revisions_and_new_dates(client, tmp_path):
-    """A revised old value and a missing recent date are both written."""
+    """This function checks that a revised old value and a missing recent date are both written."""
     add_route(BMK, "bmk0100_all_en.zip")
     path = tmp_path / "yields.csv"
     client.update_csv(path, BMK)
@@ -53,14 +57,14 @@ def test_update_csv_picks_up_revisions_and_new_dates(client, tmp_path):
 
 
 def test_update_csv_needs_tables_on_first_run(client, tmp_path):
-    """Without a file, the tables must be named."""
+    """This function checks that without a file, the tables must be named."""
     with pytest.raises(ValueError, match="Provide table codes"):
         client.update_csv(tmp_path / "missing.csv")
 
 
 @responses.activate
 def test_new_observations(client, tmp_path):
-    """Only rows after each series' last stored date come back."""
+    """This function checks that only rows after each series' last stored date come back."""
     add_route(BMK, "bmk0100_all_en.zip")
     full = client.get_observations(BMK)
     have = full[full["date"] < pd.Timestamp("2026-09-01")]
@@ -73,19 +77,19 @@ def test_new_observations(client, tmp_path):
 
 @responses.activate
 def test_new_observations_first_run(client):
-    """With nothing stored, the whole table is new."""
+    """This function checks that with nothing stored, the whole table is new."""
     add_route(BMK, "bmk0100_all_en.zip")
     assert len(client.new_observations(None, BMK)) == 110
 
 
 def test_existing_data_must_be_tidy(client):
-    """A frame without the tidy columns is refused."""
+    """This function checks that a frame without the tidy columns is refused."""
     with pytest.raises(ValueError, match="missing required column"):
         client.new_observations(pd.DataFrame({"date": ["2025-01-01"], "x": [1]}))
 
 
 def test_empty_existing_file_is_a_first_run(client, tmp_path):
-    """A zero-byte file counts as no data."""
+    """This function checks that a zero-byte file counts as no data."""
     path = tmp_path / "empty.csv"
     path.write_text("")
     with pytest.raises(ValueError, match="Provide table codes"):

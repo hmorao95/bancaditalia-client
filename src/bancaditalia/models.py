@@ -1,4 +1,5 @@
-"""The export archive of the Banca d'Italia statistical database, unpacked.
+"""
+This module holds the export archive of the Banca d'Italia statistical database, unpacked.
 
 Every answer of the export service is a ZIP archive of ``;``-separated CSV
 files, sometimes nested: a publication's data come as one inner ZIP per table.
@@ -6,20 +7,23 @@ files, sometimes nested: a publication's data come as one inner ZIP per table.
 domains) and turns each kind into a :class:`pandas.DataFrame`.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import csv
-import io
-import re
-import zipfile
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+import csv  # For reading the metadata CSVs
+import io  # For reading files from memory
+import re  # For the file-name patterns in the archive
+import zipfile  # For unpacking the archives
+from dataclasses import dataclass, field  # For the frozen export record
+from typing import TYPE_CHECKING  # For imports needed only by the type checker
 
-import pandas as pd
-from wrapkit.frames import empty_tidy, tidy_frame
+import pandas as pd  # For the frames built from the files
+from wrapkit.frames import (
+    empty_tidy,  # For an empty tidy frame
+    tidy_frame,  # For the tidy shape shared by the wrappers
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable  # For the type of the series filter
 
 #: The dimension columns of the tidy shape, between ``date`` and ``value``.
 TIDY_DIMS = ("table", "series_code", "description")
@@ -60,7 +64,8 @@ _DOMAIN_COLUMNS = ("domain", "element", "description")
 
 @dataclass(frozen=True)
 class Export:
-    """The CSV files of one export archive, by kind.
+    """
+    This class holds the CSV files of one export archive, by kind.
 
     Attributes:
         object_id: The table or publication code that was asked for.
@@ -82,7 +87,8 @@ class Export:
 
     @classmethod
     def from_zip(cls, raw: bytes, object_id: str) -> Export:
-        """Unpack an export archive, nested archives included.
+        """
+        This method unpacks an export archive, nested archives included.
 
         Args:
             raw: The archive's bytes, as the service sent them.
@@ -117,7 +123,8 @@ class Export:
     # -- metadata ------------------------------------------------------------
 
     def legend_frame(self) -> pd.DataFrame:
-        """Return the legend: the codes and descriptions of the objects.
+        """
+        This method returns the legend: the codes and descriptions of the objects.
 
         Returns:
             Columns ``object_type`` (``Publication``, ``Key Family``,
@@ -128,7 +135,8 @@ class Export:
         return _sections(self.legend, _LEGEND_COLUMNS)
 
     def structure_frame(self) -> pd.DataFrame:
-        """Return the structure: each series' variables and their values.
+        """
+        This method returns the structure: each series' variables and their values.
 
         Returns:
             Columns ``series_code``, ``variable`` (``FREQ``, ``UNMIS``, ...),
@@ -139,7 +147,8 @@ class Export:
         return _sections(self.structure, _STRUCTURE_COLUMNS)
 
     def domain_frame(self) -> pd.DataFrame:
-        """Return the domains: the description of every code.
+        """
+        This method returns the domains: the description of every code.
 
         Returns:
             Columns ``domain``, ``element`` (the code) and ``description``.
@@ -149,7 +158,8 @@ class Export:
     # -- data ----------------------------------------------------------------
 
     def tables(self) -> dict[str, pd.DataFrame]:
-        """Return each table's data file as it is, every cell as text.
+        """
+        This method returns each table's data file as it is, every cell as text.
 
         Returns:
             One DataFrame per table code, with the file's own header.
@@ -164,7 +174,8 @@ class Export:
     def observations(
         self, *, decimal_comma: bool = False, series: Iterable[str] | None = None
     ) -> pd.DataFrame:
-        """Return the time-series tables in the tidy long shape.
+        """
+        This method returns the time-series tables in the tidy long shape.
 
         Args:
             decimal_comma: Read ``3,73`` as 3.73 (Italian exports).
@@ -212,7 +223,8 @@ class Export:
 def _walk(
     raw: bytes, object_id: str, table: str | None = None
 ) -> list[tuple[str, str, str]]:
-    """List the CSV files of an archive, descending into nested archives.
+    """
+    This function lists the CSV files of an archive, descending into nested archives.
 
     Args:
         raw: An archive's bytes.
@@ -242,7 +254,8 @@ def _walk(
 
 
 def _decode(content: bytes) -> str:
-    """Decode a CSV file: UTF-8 as the service sends it, Latin-1 as a fallback.
+    """
+    This function decodes a CSV file: UTF-8 as the service sends it, Latin-1 as a fallback.
 
     Args:
         content: The file's bytes.
@@ -257,7 +270,8 @@ def _decode(content: bytes) -> str:
 
 
 def _sections(texts: tuple[str, ...], columns: tuple[str, ...]) -> pd.DataFrame:
-    """Read the first section of metadata CSVs into one frame.
+    """
+    This function reads the first section of metadata CSVs into one frame.
 
     The legend and structure files end with a blank row and a block of general
     definitions; only the rows before the first blank row are read.
@@ -282,7 +296,8 @@ def _sections(texts: tuple[str, ...], columns: tuple[str, ...]) -> pd.DataFrame:
 
 
 def _descriptions(legend: pd.DataFrame, structure: pd.DataFrame) -> dict[str, str]:
-    """Map series codes to their descriptions.
+    """
+    This function maps series codes to their descriptions.
 
     Args:
         legend: The legend frame (descriptions in the export's language).
@@ -302,7 +317,8 @@ def _descriptions(legend: pd.DataFrame, structure: pd.DataFrame) -> dict[str, st
 
 
 def _units(structure: pd.DataFrame, domains: pd.DataFrame) -> dict[str, str]:
-    """Map series codes to their unit, with the scale when it is a multiplier.
+    """
+    This function maps series codes to their unit, with the scale when it is a multiplier.
 
     The unit is the description of the series' ``UNMIS`` code ("Euros",
     "Percentage of gdp"). A positive ``SCALA`` code is a power of ten whose
@@ -341,7 +357,8 @@ def _units(structure: pd.DataFrame, domains: pd.DataFrame) -> dict[str, str]:
 
 
 def _frequencies(structure: pd.DataFrame) -> dict[str, str]:
-    """Map series codes to their frequency code (``FREQ``).
+    """
+    This function maps series codes to their frequency code (``FREQ``).
 
     Args:
         structure: The structure frame.
@@ -356,7 +373,8 @@ def _frequencies(structure: pd.DataFrame) -> dict[str, str]:
 
 
 def _frequency(code: str, frequencies: dict[str, str]) -> str:
-    """Return a series' frequency: the structure's, else the key's second part.
+    """
+    This function returns a series' frequency: the structure's, else the key's second part.
 
     Series codes read ``<publication>_<key family>.<frequency>.<...>``, as
     ``MFN_BMK.M.020.922.0.EUR.210``.
@@ -375,7 +393,8 @@ def _frequency(code: str, frequencies: dict[str, str]) -> str:
 
 
 def _period_start(dates: pd.Series, frequency: str) -> pd.Series:
-    """Turn period-end dates into the first day of their period.
+    """
+    This function turns period-end dates into the first day of their period.
 
     Only month ends of a frequency in :data:`_PERIOD_MONTHS` move; other
     dates (daily and weekly series) are kept as they are.
@@ -406,7 +425,8 @@ def _table_frame(  # ruff: ignore[too-many-parameters] - keyword-only lookups
     units: dict[str, str],
     frequencies: dict[str, str],
 ) -> pd.DataFrame:
-    """Melt one wide time-series table into tidy rows.
+    """
+    This function melts one wide time-series table into tidy rows.
 
     Args:
         table: The table code.

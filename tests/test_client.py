@@ -1,35 +1,35 @@
-"""Tests for :class:`bancaditalia.BdIClient` against recorded answers."""
+"""This module tests :class:`bancaditalia.BdIClient` against recorded answers."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import logging
-import math
+import logging  # For the log level caplog captures
+import math  # For checking a value is not NaN
 
-import pandas as pd
-import polars as pl
-import pytest
-import requests
-import responses
-from wrapkit.http import RateLimitError
+import pandas as pd  # For the expected timestamps
+import polars as pl  # For checking the polars frames
+import pytest  # For parameters, approximations and raised errors
+import requests  # For sessions and connection errors
+import responses  # For mocking the service
+from wrapkit.http import RateLimitError  # For the rate-limit error
 
 from bancaditalia import (
-    PUBLICATIONS,
-    RATE_LIMIT,
-    BdIClient,
-    BdIHTTPError,
-    BlockedError,
-    NotFoundError,
+    PUBLICATIONS,  # For the publication codes
+    RATE_LIMIT,  # For the request rate limit
+    BdIClient,  # For the client under test
+    BdIHTTPError,  # For the HTTP error
+    BlockedError,  # For the firewall error
+    NotFoundError,  # For the refused-code error
 )
 from tests.conftest import (
-    BLOCKED_PAGE,
-    BMK,
-    BTP10,
-    CTZ,
-    DEBT,
-    FPI,
-    add_route,
-    make_zip,
-    url,
+    BLOCKED_PAGE,  # For the firewall's rejection page
+    BMK,  # For the benchmark table code
+    BTP10,  # For the ten-year BTP series
+    CTZ,  # For the CTZ series
+    DEBT,  # For the public-debt series
+    FPI,  # For the public-finance publication
+    add_route,  # For registering a recorded answer
+    make_zip,  # For building an archive in memory
+    url,  # For the export URL of a code
 )
 
 TIDY_COLUMNS = ["date", "table", "series_code", "description", "value", "unit"]
@@ -39,20 +39,20 @@ TIDY_COLUMNS = ["date", "table", "series_code", "description", "value", "unit"]
 
 
 def test_rejects_unknown_language():
-    """Only English and Italian are offered."""
+    """This function checks that only English and Italian are offered."""
     with pytest.raises(ValueError, match="lang must be one of en, it"):
         BdIClient(lang="fr")
 
 
 def test_language_is_case_insensitive():
-    """``IT`` is read as ``it`` and goes out upper-cased in the URL."""
+    """This function checks that ``IT`` is read as ``it`` and goes out upper-cased in the URL."""
     with BdIClient(lang=" IT ") as client:
         assert client.lang == "it"
         assert "/IT/CSV/" in client.url(BMK)
 
 
 def test_rate_limit_is_published_and_enforced():
-    """The default is one request every five seconds; faster is refused."""
+    """This function checks that the default is one request every five seconds; faster is refused."""
     assert RATE_LIMIT.interval == pytest.approx(5.0)
     assert "no published limit" in RATE_LIMIT.source
     with pytest.raises(RateLimitError):
@@ -61,7 +61,7 @@ def test_rate_limit_is_published_and_enforced():
 
 
 def test_url_building_and_validation(client):
-    """Codes, content and object types are upper-cased and checked."""
+    """This function checks that codes, content and object types are upper-cased and checked."""
     assert client.url(" bmk0100 ") == url(BMK)
     assert client.url("fpi", content="data", object_type="publication") == url(
         FPI, "DATA", "PUBLICATION"
@@ -75,7 +75,7 @@ def test_url_building_and_validation(client):
 
 
 def test_session_ownership():
-    """A caller's session is left open; the client's own one is closed."""
+    """This function checks that a caller's session is left open; the client's own one is closed."""
     session = requests.Session()
     with BdIClient(session=session) as client:
         assert client._session is session
@@ -83,13 +83,13 @@ def test_session_ownership():
 
 
 def test_repr_shows_language_and_timeout():
-    """``repr`` names the language and the timeout."""
+    """This function checks that ``repr`` names the language and the timeout."""
     with BdIClient(lang="it", timeout=30) as client:
         assert repr(client) == "BdIClient(lang='it', timeout=30)"
 
 
 def test_throttle_is_shared_by_host_and_port():
-    """Clients of one host share a budget; the port is part of the host."""
+    """This function checks that clients of one host share a budget; the port is part of the host."""
     with BdIClient() as client:
         assert client._throttle_key() == "a2a.bancaditalia.it"
     with BdIClient(base_url="https://localhost:8443/export/") as local:
@@ -99,7 +99,7 @@ def test_throttle_is_shared_by_host_and_port():
 
 @responses.activate
 def test_own_user_agent_wins_over_a_sessions(caplog):
-    """The client's User-Agent replaces a session's; the path is logged."""
+    """This function checks that the client's User-Agent replaces a session's; the path is logged."""
     add_route(BMK, "bmk0100_all_en.zip")
     session = requests.Session()
     session.headers["User-Agent"] = "custom/1.0"
@@ -115,7 +115,7 @@ def test_own_user_agent_wins_over_a_sessions(caplog):
 
 @responses.activate
 def test_connection_error_keeps_its_type(client):
-    """A dropped connection, once retries are spent, keeps its requests type."""
+    """This function checks that a dropped connection, once retries are spent, keeps its requests type."""
     for _ in range(5):
         responses.add(responses.GET, url(BMK), body=requests.ConnectionError("down"))
     with pytest.raises(requests.ConnectionError, match="down"):
@@ -124,7 +124,7 @@ def test_connection_error_keeps_its_type(client):
 
 
 def test_publications_constant():
-    """The manual's publication codes are all listed."""
+    """This function checks that the manual's publication codes are all listed."""
     assert {"BAM", "MFN", "FPI", "BOP", "EXSTA"} <= set(PUBLICATIONS)
     assert len(PUBLICATIONS) == 17
 
@@ -134,7 +134,7 @@ def test_publications_constant():
 
 @responses.activate
 def test_get_observations_tidy(client, sleeps):
-    """A table's ALL export becomes the tidy shape, dated by period start."""
+    """This function checks that a table's ALL export becomes the tidy shape, dated by period start."""
     add_route(BMK, "bmk0100_all_en.zip")
     frame = client.get_observations("bmk0100")
 
@@ -159,7 +159,7 @@ def test_get_observations_tidy(client, sleeps):
 
 @responses.activate
 def test_get_observations_italian_decimal_comma():
-    """Italian exports write a decimal comma; values and texts are Italian."""
+    """This function checks that Italian exports write a decimal comma; values and texts are Italian."""
     add_route(BMK, "bmk0100_all_it.zip", lang="IT")
     with BdIClient(lang="it") as client:
         frame = client.get_observations(BMK, series=BTP10)
@@ -170,7 +170,7 @@ def test_get_observations_italian_decimal_comma():
 
 @responses.activate
 def test_series_filter_bounds_and_wide(client):
-    """``series``, ``start``/``end`` and ``wide`` shape the result."""
+    """This function checks that ``series``, ``start``/``end`` and ``wide`` shape the result."""
     add_route(BMK, "bmk0100_all_en.zip")
     frame = client.get_observations(
         BMK,
@@ -189,7 +189,7 @@ def test_series_filter_bounds_and_wide(client):
 
 @responses.activate
 def test_inclusive_full_date_end(client):
-    """A full-date ``end`` is inclusive."""
+    """This function checks that a full-date ``end`` is inclusive."""
     add_route(BMK, "bmk0100_all_en.zip")
     frame = client.get_observations(BMK, series=[BTP10], end="2025-02-01")
     assert frame["date"].tolist() == [
@@ -200,7 +200,7 @@ def test_inclusive_full_date_end(client):
 
 @responses.activate
 def test_empty_selection(client):
-    """No matching series gives an empty tidy frame, and an empty wide one."""
+    """This function checks that no matching series gives an empty tidy frame, and an empty wide one."""
     add_route(BMK, "bmk0100_all_en.zip")
     frame = client.get_observations(BMK, series="NOPE")
     assert frame.empty
@@ -212,7 +212,7 @@ def test_empty_selection(client):
 
 @responses.activate
 def test_as_polars(client):
-    """``as_polars=True`` returns a polars frame."""
+    """This function checks that ``as_polars=True`` returns a polars frame."""
     add_route(BMK, "bmk0100_all_en.zip")
     frame = client.get_observations(BMK, as_polars=True)
     assert isinstance(frame, pl.DataFrame)
@@ -221,7 +221,7 @@ def test_as_polars(client):
 
 @responses.activate
 def test_several_tables_wait_on_the_throttle(client, sleeps):
-    """One request per table, five seconds apart; duplicates asked once."""
+    """This function checks one request per table, five seconds apart; duplicates asked once."""
     add_route(BMK, "bmk0100_all_en.zip")
     add_route(
         "TCCE0400",
@@ -243,7 +243,7 @@ def test_several_tables_wait_on_the_throttle(client, sleeps):
 
 
 def test_no_table_code(client):
-    """An empty codes argument is refused before any request."""
+    """This function checks that an empty codes argument is refused before any request."""
     with pytest.raises(ValueError, match="at least one Banca d'Italia table code"):
         client.get_observations(" , ")
 
@@ -253,7 +253,7 @@ def test_no_table_code(client):
 
 @responses.activate
 def test_get_publication(client):
-    """A publication's nested archives give one table per inner archive."""
+    """This function checks that a publication's nested archives give one table per inner archive."""
     add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
     frame = client.get_publication("fpi", start="2025")
 
@@ -270,7 +270,7 @@ def test_get_publication(client):
 
 @responses.activate
 def test_get_publication_series_wide_polars(client):
-    """The publication fetch takes the same shaping options."""
+    """This function checks that the publication fetch takes the same shaping options."""
     add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
     frame = client.get_publication(FPI, series=DEBT, wide=True, as_polars=True)
     assert isinstance(frame, pl.DataFrame)
@@ -283,7 +283,7 @@ def test_get_publication_series_wide_polars(client):
 
 @responses.activate
 def test_list_series(client):
-    """The legend lists the publication, key family and series."""
+    """This function checks that the legend lists the publication, key family and series."""
     add_route(BMK, "bmk0100_legend_en.zip", content="LEGEND")
     frame = client.list_series(BMK)
     assert frame.columns.tolist() == ["object_type", "code", "description"]
@@ -300,7 +300,7 @@ def test_list_series(client):
 
 @responses.activate
 def test_list_series_of_publication(client):
-    """A publication's legend is one request too."""
+    """This function checks that a publication's legend is one request too."""
     add_route(FPI, "fpi_legend_en.zip", content="LEGEND", object_type="PUBLICATION")
     frame = client.list_series(FPI, object_type="PUBLICATION")
     assert frame["code"].iloc[0] == "FPI"
@@ -309,7 +309,7 @@ def test_list_series_of_publication(client):
 
 @responses.activate
 def test_structure_and_domains(client):
-    """Structure rows name each series' variables; domains describe codes."""
+    """This function checks that structure rows name each series' variables; domains describe codes."""
     add_route(BMK, "bmk0100_structure_en.zip", content="STRUCTURE")
     add_route(BMK, "bmk0100_domain_en.zip", content="DOMAIN")
     structure = client.get_structure(BMK)
@@ -333,7 +333,7 @@ def test_structure_and_domains(client):
 
 @responses.activate
 def test_read_tables(client):
-    """The data files come back as they are, cells as text."""
+    """This function checks that the data files come back as they are, cells as text."""
     add_route(BMK, "bmk0100_data_en.zip", content="DATA")
     tables = client.read_tables(BMK)
     assert list(tables) == [BMK]
@@ -345,7 +345,7 @@ def test_read_tables(client):
 
 @responses.activate
 def test_download(client, tmp_path):
-    """The archive is saved unchanged, folders created."""
+    """This function checks that the archive is saved unchanged, folders created."""
     add_route(BMK, "bmk0100_data_en.zip", content="DATA")
     path = client.download(tmp_path / "sub" / "bmk.zip", BMK, content="data")
     assert path.read_bytes().startswith(b"PK\x03\x04")
@@ -357,7 +357,7 @@ def test_download(client, tmp_path):
 
 @responses.activate
 def test_unknown_code(client):
-    """An unknown code gets the HTML error page with HTTP 400."""
+    """This function checks that an unknown code gets the HTML error page with HTTP 400."""
     add_route(
         "NOPE9999",
         "error_400.html",
@@ -375,7 +375,7 @@ def test_unknown_code(client):
 
 @responses.activate
 def test_unknown_publication(client):
-    """The message names a publication when one was asked for."""
+    """This function checks that the message names a publication when one was asked for."""
     add_route(
         "NOPE",
         "error_400.html",
@@ -390,7 +390,7 @@ def test_unknown_publication(client):
 @responses.activate
 @pytest.mark.parametrize("status", [200, 403])
 def test_firewall_rejection(client, status):
-    """The firewall's page raises BlockedError at once, with the support ID."""
+    """This function checks that the firewall's page raises BlockedError at once, with the support ID."""
     add_route(BMK, BLOCKED_PAGE, status=status, content_type="text/html")
     with pytest.raises(BlockedError) as info:
         client.get_observations(BMK)
@@ -401,7 +401,7 @@ def test_firewall_rejection(client, status):
 
 @responses.activate
 def test_firewall_rejection_without_support_id(client):
-    """A rejection page without a support ID still raises BlockedError."""
+    """This function checks that a rejection page without a support ID still raises BlockedError."""
     add_route(BMK, b"<html>The requested URL was rejected.</html>", status=403)
     with pytest.raises(BlockedError) as info:
         client.get_observations(BMK)
@@ -410,7 +410,7 @@ def test_firewall_rejection_without_support_id(client):
 
 @responses.activate
 def test_server_error_after_retries(client, sleeps):
-    """A persistent 5xx is retried, then raised as BdIHTTPError."""
+    """This function checks that a persistent 5xx is retried, then raised as BdIHTTPError."""
     for _ in range(5):
         add_route(BMK, b"<html> Service   unavailable </html>", status=503)
     with pytest.raises(BdIHTTPError) as info:
@@ -422,7 +422,7 @@ def test_server_error_after_retries(client, sleeps):
 
 @responses.activate
 def test_success_that_is_not_an_archive(client):
-    """A 200 answer that is not a ZIP archive is a ValueError."""
+    """This function checks that a 200 answer that is not a ZIP archive is a ValueError."""
     add_route(BMK, b"<html>hello</html>", content_type="text/html")
     with pytest.raises(ValueError, match="text/html, not a ZIP archive"):
         client.get_observations(BMK)
@@ -430,7 +430,7 @@ def test_success_that_is_not_an_archive(client):
 
 @responses.activate
 def test_table_that_is_not_a_time_series(client):
-    """A table without the DATA_OSS column cannot be tidied."""
+    """This function checks that a table without the DATA_OSS column cannot be tidied."""
     body = make_zip({"X1_DATA.csv": '"ENTE";"VALORE"\n"A";"1"\n'})
     add_route("X1", body)
     with pytest.raises(ValueError, match="not a time-series table"):
@@ -441,7 +441,7 @@ def test_table_that_is_not_a_time_series(client):
 
 @responses.activate
 def test_files_written(client, tmp_path):
-    """to_csv, to_excel and to_parquet write the tidy frame."""
+    """This function checks that to_csv, to_excel and to_parquet write the tidy frame."""
     for _ in range(3):
         add_route(BMK, "bmk0100_all_en.zip")
     rows = client.to_csv(tmp_path / "y.csv", BMK, series=BTP10)
