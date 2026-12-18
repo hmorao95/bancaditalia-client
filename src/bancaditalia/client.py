@@ -1,4 +1,5 @@
-"""HTTP client for the export service of the Banca d'Italia statistical database.
+"""
+This module is the HTTP client for the export service of the Banca d'Italia statistical database.
 
 The public entry point is :class:`BdIClient`. It wraps the database's
 application-to-application (A2A) export service, documented in section 5.2 of
@@ -14,30 +15,57 @@ structure or its domains. The client unpacks them into typed
 :class:`pandas.DataFrame` objects.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import re
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, overload, override
-from urllib.parse import urlsplit
+import re  # For spotting the firewall's rejection page
+from pathlib import Path  # For the output file paths
+from typing import (
+    TYPE_CHECKING,  # For imports needed only by the type checker
+    Any,  # For loose keyword types
+    Literal,  # For the content and object types
+    overload,  # For the pandas or polars return types
+    override,  # For the hooks that override the base client
+)
+from urllib.parse import urlsplit  # For the host and path of a URL
 
-import pandas as pd
-from wrapkit.client import BaseClient
-from wrapkit.frames import as_polars as _to_polars
-from wrapkit.frames import empty_tidy, period_end, period_start, tidy_frame
-from wrapkit.http import RateLimit, RetryPolicy
-from wrapkit.incremental import read_existing, select_new, upsert
-from wrapkit.io import write_frame
-from wrapkit.log import package_logger
+import pandas as pd  # For the DataFrames the client returns
+from wrapkit.client import BaseClient  # For the shared HTTP client base
+from wrapkit.frames import as_polars as _to_polars  # For polars frames; name is a kwarg
+from wrapkit.frames import (
+    empty_tidy,  # For an empty tidy frame
+    period_end,  # For the last day of a period bound
+    period_start,  # For the first day of a period bound
+    tidy_frame,  # For the tidy shape shared by the wrappers
+)
+from wrapkit.http import (
+    RateLimit,  # For the request rate limit
+    RetryPolicy,  # For the retry rules
+)
+from wrapkit.incremental import (
+    read_existing,  # For reading a stored CSV
+    select_new,  # For picking new or revised rows
+    upsert,  # For merging new rows into a CSV
+)
+from wrapkit.io import write_frame  # For writing CSV, Excel and Parquet files
+from wrapkit.log import package_logger  # For the package logger
 
-from bancaditalia.exceptions import BdIError, BdIHTTPError, BlockedError, NotFoundError
-from bancaditalia.models import TIDY_DIMS, ZIP_MAGIC, Export
+from bancaditalia.exceptions import (
+    BdIError,  # For the base error
+    BdIHTTPError,  # For error answers
+    BlockedError,  # For the firewall's rejections
+    NotFoundError,  # For refused codes
+)
+from bancaditalia.models import (
+    TIDY_DIMS,  # For the tidy dimensions
+    ZIP_MAGIC,  # For telling a ZIP archive from an error page
+    Export,  # For the unpacked archive
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable  # For the code arguments
 
-    import polars as pl
-    import requests
+    import polars as pl  # For the polars return types
+    import requests  # For the type of the session argument
 
 DEFAULT_BASE_URL = "https://a2a.bancaditalia.it/infostat/dataservices/export"
 
@@ -123,7 +151,8 @@ ObjectType = Literal["CUBE", "PUBLICATION"]
 
 
 class BdIClient(BaseClient):
-    """A thin, typed wrapper over the Banca d'Italia statistical database.
+    """
+    This class is a thin, typed wrapper over the Banca d'Italia statistical database.
 
     Example:
         >>> client = BdIClient()
@@ -160,7 +189,8 @@ class BdIClient(BaseClient):
         session: requests.Session | None = None,
         requests_per_second: float | None = None,
     ) -> None:
-        """Configure the client.
+        """
+        This method configures the client.
 
         There is no answer cache: every call asks the service.
 
@@ -201,7 +231,8 @@ class BdIClient(BaseClient):
 
     @override
     def _repr_fields(self) -> dict[str, object]:
-        """Show the language and the timeout in ``repr``.
+        """
+        This method shows the language and the timeout in ``repr``.
 
         Returns:
             ``lang``, then BaseClient's fields (``timeout``).
@@ -210,7 +241,8 @@ class BdIClient(BaseClient):
 
     @override
     def _throttle_key(self) -> str | None:
-        """Share the request budget by the base URL's host and port.
+        """
+        This method shares the request budget by the base URL's host and port.
 
         Returns:
             The base URL's network location, or the base URL itself when it
@@ -228,7 +260,8 @@ class BdIClient(BaseClient):
         pairs: list[tuple[str, Any]],
         body: object = None,
     ) -> None:
-        """Log a request at DEBUG as ``GET <path below /export/>``.
+        """
+        This method logs a request at DEBUG as ``GET <path below /export/>``.
 
         Args:
             method: The HTTP method.
@@ -241,7 +274,8 @@ class BdIClient(BaseClient):
 
     @override
     def _check(self, resp: requests.Response, label: str) -> None:
-        """Leave every answer to :meth:`download_bytes`.
+        """
+        This method leaves every answer to :meth:`download_bytes`.
 
         What an answer means depends on what was asked for: the web
         firewall's rejection page may come with any status, a 400 names the
@@ -262,7 +296,8 @@ class BdIClient(BaseClient):
         content: str = "ALL",
         object_type: str = "CUBE",
     ) -> str:
-        """Build the export URL of a table or publication.
+        """
+        This method builds the export URL of a table or publication.
 
         Args:
             object_id: A table code (``BMK0100``) or publication code
@@ -286,7 +321,8 @@ class BdIClient(BaseClient):
         content: str = "ALL",
         object_type: str = "CUBE",
     ) -> bytes:
-        """Fetch an export archive, unchanged.
+        """
+        This method fetches an export archive, unchanged.
 
         Args:
             object_id: A table or publication code.
@@ -335,7 +371,8 @@ class BdIClient(BaseClient):
         content: str = "ALL",
         object_type: str = "CUBE",
     ) -> Export:
-        """Fetch and unpack an export archive.
+        """
+        This method fetches and unpacks an export archive.
 
         Args:
             object_id: A table or publication code.
@@ -357,7 +394,8 @@ class BdIClient(BaseClient):
         content: str = "ALL",
         object_type: str = "CUBE",
     ) -> Path:
-        """Save an export archive, unchanged, to a file.
+        """
+        This method saves an export archive, unchanged, to a file.
 
         Args:
             path: Destination ``.zip`` path; missing folders are created.
@@ -378,7 +416,8 @@ class BdIClient(BaseClient):
     # -- metadata ----------------------------------------------------------
 
     def list_series(self, object_id: str, *, object_type: str = "CUBE") -> pd.DataFrame:
-        """List the series of a table or publication, with their descriptions.
+        """
+        This method lists the series of a table or publication, with their descriptions.
 
         One ``LEGEND`` request.
 
@@ -398,7 +437,8 @@ class BdIClient(BaseClient):
     def get_structure(
         self, object_id: str, *, object_type: str = "CUBE"
     ) -> pd.DataFrame:
-        """Fetch the structure of a table or publication: each series' variables.
+        """
+        This method fetches the structure of a table or publication: each series' variables.
 
         One ``STRUCTURE`` request.
 
@@ -415,7 +455,8 @@ class BdIClient(BaseClient):
         ).structure_frame()
 
     def get_domains(self, object_id: str, *, object_type: str = "CUBE") -> pd.DataFrame:
-        """Fetch the domains of a table or publication: every code's description.
+        """
+        This method fetches the domains of a table or publication: every code's description.
 
         One ``DOMAIN`` request.
 
@@ -433,7 +474,8 @@ class BdIClient(BaseClient):
     def read_tables(
         self, object_id: str, *, object_type: str = "CUBE"
     ) -> dict[str, pd.DataFrame]:
-        """Fetch the data files of a table or publication as they are.
+        """
+        This method fetches the data files of a table or publication as they are.
 
         For tables :meth:`get_observations` cannot read (any table that is not
         a time-series table). One ``DATA`` request.
@@ -483,7 +525,8 @@ class BdIClient(BaseClient):
         wide: bool = False,
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Fetch the time series of one or more tables as a tidy DataFrame.
+        """
+        This method fetches the time series of one or more tables as a tidy DataFrame.
 
         One ``ALL`` request per table brings its data, legend, structure and
         domains. The service always sends a table's full history; ``start``
@@ -565,7 +608,8 @@ class BdIClient(BaseClient):
         wide: bool = False,
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Fetch every time-series table of a publication as a tidy DataFrame.
+        """
+        This method fetches every time-series table of a publication as a tidy DataFrame.
 
         One ``ALL`` request for the whole publication (see
         :data:`PUBLICATIONS`). A series that appears in several of its tables
@@ -605,7 +649,8 @@ class BdIClient(BaseClient):
     def _shape(
         frame: pd.DataFrame, *, wide: bool, as_polars: bool
     ) -> pd.DataFrame | pl.DataFrame:
-        """Pivot and convert a tidy frame as asked.
+        """
+        This method pivots and converts a tidy frame as asked.
 
         Args:
             frame: A tidy frame.
@@ -629,7 +674,8 @@ class BdIClient(BaseClient):
         end: str | None = None,
         wide: bool = False,
     ) -> int:
-        """Fetch observations and write them to a CSV file.
+        """
+        This method fetches observations and writes them to a CSV file.
 
         Args:
             path: Destination CSV path.
@@ -659,7 +705,8 @@ class BdIClient(BaseClient):
         end: str | None = None,
         wide: bool = False,
     ) -> int:
-        """Fetch observations and write them to an Excel workbook (sheet ``data``).
+        """
+        This method fetches observations and writes them to an Excel workbook (sheet ``data``).
 
         Args:
             path: Destination ``.xlsx`` path.
@@ -689,7 +736,8 @@ class BdIClient(BaseClient):
         end: str | None = None,
         wide: bool = False,
     ) -> Path:
-        """Fetch observations and write them to a Parquet file.
+        """
+        This method fetches observations and writes them to a Parquet file.
 
         Args:
             path: Destination ``.parquet`` path.
@@ -716,7 +764,8 @@ class BdIClient(BaseClient):
         existing: pd.DataFrame | str | Path | None,
         tables: str | Iterable[str] | None = None,
     ) -> pd.DataFrame:
-        """Return only the observations newer than what ``existing`` holds.
+        """
+        This method returns only the observations newer than what ``existing`` holds.
 
         For each table and series the latest stored ``date`` is the cutoff and
         only strictly later rows are returned; series absent from ``existing``
@@ -747,7 +796,8 @@ class BdIClient(BaseClient):
     def update_csv(
         self, path: str | Path, tables: str | Iterable[str] | None = None
     ) -> pd.DataFrame:
-        """Incrementally update a tidy CSV file in place.
+        """
+        This method incrementally updates a tidy CSV file in place.
 
         On the first run (file missing) the tables are written in full. Later
         runs fetch the tables again (the service always sends the full
@@ -803,7 +853,8 @@ class BdIClient(BaseClient):
 
 
 def _normalise(object_id: str, content: str, object_type: str) -> tuple[str, str, str]:
-    """Validate and upper-case the parts of an export URL.
+    """
+    This function validates and upper-cases the parts of an export URL.
 
     The service is case-sensitive; codes, content and object types are upper
     case.
@@ -838,7 +889,8 @@ def _normalise(object_id: str, content: str, object_type: str) -> tuple[str, str
 
 
 def _normalise_codes(codes: str | Iterable[str], what: str) -> list[str]:
-    """Turn a codes argument into a list of distinct codes.
+    """
+    This function turns a codes argument into a list of distinct codes.
 
     Args:
         codes: One code, a comma-separated string, or an iterable of codes.
@@ -865,7 +917,8 @@ def _normalise_codes(codes: str | Iterable[str], what: str) -> list[str]:
 def _bounds(
     start: str | None, end: str | None
 ) -> tuple[pd.Timestamp | None, tuple[pd.Timestamp, bool] | None]:
-    """Parse the ``start`` and ``end`` bounds.
+    """
+    This function parses the ``start`` and ``end`` bounds.
 
     Args:
         start: Lower bound text, or ``None``.
@@ -889,7 +942,8 @@ def _filter_dates(
     frame: pd.DataFrame,
     bounds: tuple[pd.Timestamp | None, tuple[pd.Timestamp, bool] | None],
 ) -> pd.DataFrame:
-    """Keep the rows of a tidy frame between the bounds.
+    """
+    This function keeps the rows of a tidy frame between the bounds.
 
     Args:
         frame: A tidy frame.
@@ -911,7 +965,8 @@ def _filter_dates(
 
 
 def _combine(frames: list[pd.DataFrame]) -> pd.DataFrame:
-    """Concatenate tidy frames into one.
+    """
+    This function concatenates tidy frames into one.
 
     Args:
         frames: Tidy frames, one per table.
@@ -926,7 +981,8 @@ def _combine(frames: list[pd.DataFrame]) -> pd.DataFrame:
 
 
 def _to_wide(frame: pd.DataFrame) -> pd.DataFrame:
-    """Pivot a tidy frame to ``date`` plus one column per series code.
+    """
+    This function pivots a tidy frame to ``date`` plus one column per series code.
 
     Args:
         frame: A tidy frame.
@@ -948,7 +1004,8 @@ def _to_wide(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def _load_existing(existing: pd.DataFrame | str | Path | None) -> pd.DataFrame:
-    """Read the ``existing`` argument into a tidy frame.
+    """
+    This function reads the ``existing`` argument into a tidy frame.
 
     Args:
         existing: A tidy DataFrame, a CSV path, or ``None``.
@@ -976,7 +1033,8 @@ def _load_existing(existing: pd.DataFrame | str | Path | None) -> pd.DataFrame:
 def _tables_for(
     existing_df: pd.DataFrame, tables: str | Iterable[str] | None
 ) -> list[str]:
-    """Return the tables to refresh: the given ones, else those stored.
+    """
+    This function returns the tables to refresh: the given ones, else those stored.
 
     Args:
         existing_df: The stored rows.

@@ -1,23 +1,26 @@
-"""Tests for the library's logging."""
+"""This module tests the library's logging."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import logging
+import logging  # For the package logger
 
-import responses
+import responses  # For mocking the service
 
-from tests.conftest import BMK, add_route
+from tests.conftest import (
+    BMK,  # For the benchmark table code
+    add_route,  # For registering a recorded answer
+)
 
 
 def test_library_is_silent_by_default():
-    """Importing the package only attaches a NullHandler to its logger."""
+    """This function checks that importing the package only attaches a NullHandler to its logger."""
     log = logging.getLogger("bancaditalia")
     assert any(isinstance(h, logging.NullHandler) for h in log.handlers)
 
 
 @responses.activate
 def test_requests_and_summaries_are_logged(client, caplog):
-    """Each GET logs its path at DEBUG; each fetch a summary at INFO."""
+    """This function checks that each GET logs its path at DEBUG; each fetch a summary at INFO."""
     add_route(BMK, "bmk0100_all_en.zip")
     with caplog.at_level(logging.DEBUG, logger="bancaditalia"):
         client.get_observations(BMK)

@@ -1,4 +1,5 @@
-"""Shared pytest fixtures for the bancaditalia test-suite.
+"""
+This module holds shared pytest fixtures for the bancaditalia test-suite.
 
 The archives in ``tests/fixtures`` are real answers of the Banca d'Italia
 export service, recorded on 2026-12-11 and trimmed (see
@@ -6,22 +7,22 @@ export service, recorded on 2026-12-11 and trimmed (see
 serves these answers, and any request to an unregistered URL fails the test.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import io
-import zipfile
-from pathlib import Path
-from typing import TYPE_CHECKING
+import io  # For building archives in memory
+import zipfile  # For writing the test archives
+from pathlib import Path  # For the fixtures folder and home directory
+from typing import TYPE_CHECKING  # For imports needed only by the type checker
 
-import pytest
-import responses
-from wrapkit.testing import cli_logger_fixture
+import pytest  # For the fixture decorators
+import responses  # For registering mocked routes
+from wrapkit.testing import cli_logger_fixture  # For the CLI logger cleanup fixture
 
-from bancaditalia import BdIClient
-from bancaditalia.cli import _CLI_HANDLER_FLAG
+from bancaditalia import BdIClient  # For the client the fixture builds
+from bancaditalia.cli import _CLI_HANDLER_FLAG  # For the CLI handler flag
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator  # For the type of the generator fixture
 
 # wrapkit's fixtures: fresh throttles, recorded sleeps, a fake home.
 pytest_plugins = ["wrapkit.testing"]
@@ -48,7 +49,8 @@ BLOCKED_PAGE = (
 
 
 def fixture(name: str) -> bytes:
-    """Return a recorded answer's bytes.
+    """
+    This function returns a recorded answer's bytes.
 
     Args:
         name: The fixture's file name.
@@ -60,7 +62,8 @@ def fixture(name: str) -> bytes:
 
 
 def make_zip(files: dict[str, str | bytes]) -> bytes:
-    """Build a ZIP archive in memory.
+    """
+    This function builds a ZIP archive in memory.
 
     Args:
         files: Member name to text (UTF-8 encoded) or bytes.
@@ -83,7 +86,8 @@ def url(
     object_type: str = "CUBE",
     lang: str = "EN",
 ) -> str:
-    """Return the export URL of a code.
+    """
+    This function returns the export URL of a code.
 
     Args:
         code: The table or publication code.
@@ -107,7 +111,8 @@ def add_route(  # ruff: ignore[too-many-parameters] - keyword-only route options
     status: int = 200,
     content_type: str = "application/zip",
 ) -> None:
-    """Register an answer of the export service.
+    """
+    This function registers an answer of the export service.
 
     Args:
         code: The table or publication code.
@@ -130,14 +135,14 @@ def add_route(  # ruff: ignore[too-many-parameters] - keyword-only route options
 
 @pytest.fixture
 def client() -> Iterator[BdIClient]:
-    """Return an English client."""
+    """This function returns an English client."""
     with BdIClient() as instance:
         yield instance
 
 
 @pytest.fixture(autouse=True)
 def _home(isolated_home: Path) -> None:
-    """Point the home directory at a temporary folder."""
+    """This function points the home directory at a temporary folder."""
 
 
 # Undo any CLI logging setup a test made, so tests stay independent.
@@ -146,7 +151,8 @@ _reset_package_logger = cli_logger_fixture("bancaditalia", _CLI_HANDLER_FLAG)
 
 @pytest.fixture(autouse=True)
 def sleeps(wrapkit_fresh_throttles: None, wrapkit_sleeps: list[float]) -> list[float]:
-    """Record wrapkit's throttle and retry sleeps instead of sleeping.
+    """
+    This function records wrapkit's throttle and retry sleeps instead of sleeping.
 
     The throttle's request history is shared per host across clients, so it
     is also cleared, letting each test start with a fresh budget. The clock

@@ -1,1 +1,1 @@
-"""Tests for the bancaditalia package."""
+"""This module tests the bancaditalia package."""

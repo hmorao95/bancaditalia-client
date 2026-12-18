@@ -1,4 +1,5 @@
-"""Command-line interface for the :mod:`bancaditalia` package, powered by python-fire.
+"""
+This module is the command-line interface for the :mod:`bancaditalia` package, powered by python-fire.
 
 `Fire <https://github.com/google/python-fire>`_ turns the :class:`BdICLI`
 class into a CLI: each public method becomes a subcommand and its parameters
@@ -28,21 +29,30 @@ Examples:
         bancaditalia --lang it series BMK0100 --log-level info --log-file bdi.log
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import io
-import sys
-from typing import TYPE_CHECKING, Any
+import io  # For spotting text streams to switch to UTF-8
+import sys  # For the command-line arguments and standard streams
+from typing import TYPE_CHECKING, Any  # For type-checking imports and loose Fire values
 
-import requests
-from wrapkit.cli import as_text, run
-from wrapkit.log import configure_logging, package_logger
+import requests  # For the network errors printed as one line
+from wrapkit.cli import (
+    as_text,  # For bounds Fire parsed as numbers
+    run,  # For running Fire with one-line errors
+)
+from wrapkit.log import (
+    configure_logging,  # For the CLI's console and file handlers
+    package_logger,  # For the package logger
+)
 
-from bancaditalia.client import PUBLICATIONS, BdIClient
-from bancaditalia.exceptions import BdIError
+from bancaditalia.client import (
+    PUBLICATIONS,  # For the publication codes
+    BdIClient,  # For the client the commands call
+)
+from bancaditalia.exceptions import BdIError  # For the package error shown as one line
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import pandas as pd  # For the type of the frames rendered as CSV
 
 # The package logger (the client logs to it); the CLI attaches its handlers here.
 _log = package_logger("bancaditalia")
@@ -57,7 +67,8 @@ _BOOL_FLAGS = ("wide", "publication")
 
 
 def _codes(values: tuple[Any, ...]) -> list[str]:
-    """Flatten the positional codes Fire hands over into a list of text.
+    """
+    This function flattens the positional codes Fire hands over into a list of text.
 
     Fire reads ``bancaditalia observations A,B`` (or ``[A,B]``) as one tuple
     (list) argument rather than two codes, so nested tuples and lists are
@@ -79,7 +90,8 @@ def _codes(values: tuple[Any, ...]) -> list[str]:
 
 
 def _series(value: Any) -> list[str] | None:
-    """Read the ``--series`` flag: one code, a comma-separated string or a list.
+    """
+    This function reads the ``--series`` flag: one code, a comma-separated string or a list.
 
     Args:
         value: What Fire parsed, or ``None``.
@@ -95,7 +107,8 @@ def _series(value: Any) -> list[str] | None:
 
 
 def _csv(frame: pd.DataFrame) -> str:
-    """Render a frame as CSV text with ISO dates.
+    """
+    This function renders a frame as CSV text with ISO dates.
 
     Args:
         frame: The frame.
@@ -107,7 +120,8 @@ def _csv(frame: pd.DataFrame) -> str:
 
 
 def _object_type(publication: bool) -> str:
-    """Return the object type a ``--publication`` flag selects.
+    """
+    This function returns the object type a ``--publication`` flag selects.
 
     Args:
         publication: Whether the code is a publication's.
@@ -119,7 +133,7 @@ def _object_type(publication: bool) -> str:
 
 
 class BdICLI:
-    """Query the Banca d'Italia statistical database from the command line."""
+    """This class queries the Banca d'Italia statistical database from the command line."""
 
     def __init__(
         self,
@@ -128,7 +142,8 @@ class BdICLI:
         log_file: str | None = None,
         requests_per_second: float | None = None,
     ) -> None:
-        """Capture options shared by every subcommand and set up logging.
+        """
+        This method captures options shared by every subcommand and sets up logging.
 
         Args:
             lang: Language of descriptions and metadata (``en`` or ``it``).
@@ -148,7 +163,8 @@ class BdICLI:
         self._requests_per_second = requests_per_second
 
     def _client(self) -> BdIClient:
-        """Build a client configured with the shared options.
+        """
+        This method builds a client configured with the shared options.
 
         Returns:
             A new :class:`BdIClient`.
@@ -156,7 +172,8 @@ class BdICLI:
         return BdIClient(lang=self._lang, requests_per_second=self._requests_per_second)
 
     def publications(self) -> str:  # ruff: ignore[unused-self] - a Fire subcommand must be a method
-        """List the publication codes the BDS manual names (no request).
+        """
+        This method lists the publication codes the BDS manual names (no request).
 
         Returns:
             One CSV row per publication: code and title.
@@ -167,7 +184,8 @@ class BdICLI:
         return "\n".join(lines)
 
     def series(self, code: str, publication: bool = False) -> str:
-        """List the series of a table or publication (its legend).
+        """
+        This method lists the series of a table or publication (its legend).
 
         Args:
             code: A table code, or a publication code with ``--publication``.
@@ -181,7 +199,8 @@ class BdICLI:
         return _csv(frame)
 
     def structure(self, code: str, publication: bool = False) -> str:
-        """Show the structure of a table or publication: each series' variables.
+        """
+        This method shows the structure of a table or publication: each series' variables.
 
         Args:
             code: A table code, or a publication code with ``--publication``.
@@ -197,7 +216,8 @@ class BdICLI:
         return _csv(frame)
 
     def domains(self, code: str, publication: bool = False) -> str:
-        """Show the domains of a table or publication: every code's description.
+        """
+        This method shows the domains of a table or publication: every code's description.
 
         Args:
             code: A table code, or a publication code with ``--publication``.
@@ -218,7 +238,8 @@ class BdICLI:
         end: str | None = None,
         wide: bool = False,
     ) -> str:
-        """Fetch the time series of tables and return them as CSV text.
+        """
+        This method fetches the time series of tables and returns them as CSV text.
 
         Args:
             *tables: Table codes.
@@ -248,7 +269,8 @@ class BdICLI:
         end: str | None = None,
         wide: bool = False,
     ) -> str:
-        """Fetch every time-series table of a publication as CSV text.
+        """
+        This method fetches every time-series table of a publication as CSV text.
 
         Args:
             code: A publication code (see ``publications``).
@@ -279,7 +301,8 @@ class BdICLI:
         end: str | None = None,
         wide: bool = False,
     ) -> str:
-        """Write observations to a CSV file (``bancaditalia to-csv PATH TABLES...``).
+        """
+        This method writes observations to a CSV file (``bancaditalia to-csv PATH TABLES...``).
 
         Args:
             output: Destination CSV path.
@@ -312,7 +335,8 @@ class BdICLI:
         end: str | None = None,
         wide: bool = False,
     ) -> str:
-        """Write observations to an Excel workbook (``to-excel PATH TABLES...``).
+        """
+        This method writes observations to an Excel workbook (``to-excel PATH TABLES...``).
 
         Args:
             output: Destination ``.xlsx`` path.
@@ -345,7 +369,8 @@ class BdICLI:
         end: str | None = None,
         wide: bool = False,
     ) -> str:
-        """Write observations to a Parquet file (``to-parquet PATH TABLES...``).
+        """
+        This method writes observations to a Parquet file (``to-parquet PATH TABLES...``).
 
         Args:
             output: Destination ``.parquet`` path.
@@ -370,7 +395,8 @@ class BdICLI:
         return f"Wrote {path}"
 
     def update_csv(self, path: str, *tables: str) -> str:
-        """Incrementally update a tidy CSV in place.
+        """
+        This method incrementally updates a tidy CSV in place.
 
         Args:
             path: The CSV to create or extend.
@@ -385,7 +411,8 @@ class BdICLI:
         return f"Added or revised {len(changed)} observations in {path}"
 
     def new_observations(self, existing: str, *tables: str) -> str:
-        """Print (as CSV) only the observations newer than those in a CSV.
+        """
+        This method prints (as CSV) only the observations newer than those in a CSV.
 
         Args:
             existing: A CSV previously written by this library.
@@ -406,7 +433,8 @@ class BdICLI:
         content: str = "ALL",
         publication: bool = False,
     ) -> str:
-        """Save an export archive unchanged (``download PATH CODE``).
+        """
+        This method saves an export archive unchanged (``download PATH CODE``).
 
         Args:
             output: Destination ``.zip`` path.
@@ -429,7 +457,8 @@ class BdICLI:
 
 
 def main(argv: list[str] | None = None) -> Any:
-    """Entry point for the ``bancaditalia`` console script.
+    """
+    This function is the entry point for the ``bancaditalia`` console script.
 
     Args:
         argv: Optional argument list; defaults to ``sys.argv`` when ``None``.
@@ -454,7 +483,8 @@ def main(argv: list[str] | None = None) -> Any:
 
 
 def _utf8_pipes() -> None:
-    """Write UTF-8 to stdout and stderr when they are pipes or files.
+    """
+    This function writes UTF-8 to stdout and stderr when they are pipes or files.
 
     On Windows, Python writes to a pipe or a file in the ANSI code page
     (cp1252), so Italian text and the dashes in some descriptions, piped to
@@ -469,7 +499,8 @@ def _utf8_pipes() -> None:
 
 
 def cli() -> None:
-    """Run the ``bancaditalia`` console script (and ``python -m bancaditalia``).
+    """
+    This function runs the ``bancaditalia`` console script (and ``python -m bancaditalia``).
 
     The console-script wrapper passes the entry point's return value to
     ``sys.exit``, which would print a command's output a second time, to

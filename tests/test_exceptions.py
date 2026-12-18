@@ -1,12 +1,17 @@
-"""Tests for the exception classes."""
+"""This module tests the exception classes."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from bancaditalia.exceptions import BdIError, BdIHTTPError, BlockedError, NotFoundError
+from bancaditalia.exceptions import (
+    BdIError,  # For the base error
+    BdIHTTPError,  # For the HTTP error
+    BlockedError,  # For the firewall error
+    NotFoundError,  # For the refused-code error
+)
 
 
 def test_hierarchy():
-    """Every package error derives from BdIError; a refused code is an HTTP error."""
+    """This function checks that every package error derives from BdIError; a refused code is an HTTP error."""
     assert issubclass(BdIHTTPError, BdIError)
     assert issubclass(NotFoundError, BdIHTTPError)
     assert issubclass(BlockedError, BdIError)
@@ -14,7 +19,7 @@ def test_hierarchy():
 
 
 def test_http_error_message_and_attributes():
-    """The status, URL and detail are kept; an empty detail adds no colon."""
+    """This function checks that the status, URL and detail are kept; an empty detail adds no colon."""
     error = BdIHTTPError(500, "https://example.org/x", "boom")
     assert (error.status_code, error.url, error.detail) == (
         500,
@@ -26,7 +31,7 @@ def test_http_error_message_and_attributes():
 
 
 def test_not_found_names_the_kind():
-    """A refused code is a 400 naming a table or a publication."""
+    """This function checks that a refused code is a 400 naming a table or a publication."""
     table = NotFoundError("NOPE", "CUBE", "https://example.org/x")
     assert table.status_code == 400
     assert "table with the code 'NOPE'" in str(table)
@@ -35,6 +40,6 @@ def test_not_found_names_the_kind():
 
 
 def test_blocked_error_support_id():
-    """The support ID is in the message only when the page gave one."""
+    """This function checks that the support ID is in the message only when the page gave one."""
     assert "support ID 42" in str(BlockedError("https://example.org/x", "42"))
     assert "support ID" not in str(BlockedError("https://example.org/x"))
