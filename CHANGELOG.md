@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- "Data and terms", AGENTS.md and `tests/fixtures/NOTICE.md` state the terms
+  that apply to the BDS: the bank's general reuse conditions and its
+  conditions for ESCB statistics (credit the source, do not modify). CC BY
+  4.0 covers only the bank's open-data catalogue, not most BDS tables.
+- The test fixtures' data values are made up; layout, codes and descriptions
+  are kept, with credit.
+
 ## [0.2.0] - 2026-12-18
 
 ### Changed
