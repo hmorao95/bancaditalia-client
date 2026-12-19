@@ -1,8 +1,12 @@
 # bancaditalia-client
+*This project is independent and not affiliated with or endorsed by the Bank of Italy.*
+*It was built to make research data extraction from the Bank of Italy less burdensome and more reproducible: every request is rate-limited, logged and recorded with its provenance.*
 
 [![Tests](https://github.com/hmorao95/bancaditalia-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/bancaditalia-client/actions/workflows/ci.yml)
 [![Docs](https://github.com/hmorao95/bancaditalia-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/bancaditalia-client/actions/workflows/docs.yml)
 [![PyPI](https://img.shields.io/pypi/v/bancaditalia-client.svg)](https://pypi.org/project/bancaditalia-client/)
+[![Downloads](https://static.pepy.tech/badge/bancaditalia-client/month)](https://pepy.tech/projects/bancaditalia-client)
+[![GitHub release](https://img.shields.io/github/v/release/hmorao95/bancaditalia-client)](https://github.com/hmorao95/bancaditalia-client/releases)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
