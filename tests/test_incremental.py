@@ -53,7 +53,7 @@ def test_update_csv_picks_up_revisions_and_new_dates(client, tmp_path):
     final = pd.read_csv(path)
     assert len(final) == 110
     row = final[(final["series_code"] == BTP10) & (final["date"] == "2025-01-01")]
-    assert row["value"].item() == pytest.approx(3.67594)
+    assert row["value"].item() == pytest.approx(1.1)
 
 
 def test_update_csv_needs_tables_on_first_run(client, tmp_path):

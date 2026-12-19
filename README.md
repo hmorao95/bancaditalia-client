@@ -304,17 +304,31 @@ Please also credit the underlying data source, the Banca d'Italia.
 ## Data and terms
 
 The MIT License covers this code only, not the data. The data come from the
-Banca d'Italia. Its [copyright and reuse notice](https://www.bancaditalia.it/footer/copyright/)
-(read 11 December 2026) releases the statistical data under the
-[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
-licence (CC BY 4.0): reuse, commercial reuse included, is allowed provided the
-Banca d'Italia is credited as the source and changes are indicated. The notice
-also asks that information be reproduced accurately, that the bank's name and
-logo not be used to suggest endorsement, and that anyone who sells material
-containing it tell buyers it is free on the bank's site.
+Banca d'Italia's statistical database (BDS). Two sets of terms apply (both
+read 19 December 2026):
 
-For example: "Source: Banca d'Italia, Base dati statistica (BDS), licensed
-under CC BY 4.0". The package ships no data; the test fixtures are a few
-trimmed answers of the service, kept for the tests and left out of the
-published package (see `tests/fixtures/NOTICE.md`). Not affiliated with or
-endorsed by the Banca d'Italia.
+- The bank's [copyright and reuse notice](https://www.bancaditalia.it/footer/copyright/)
+  puts the BDS under its general reuse conditions: reproduce the information
+  accurately and not misleadingly; credit the Banca d'Italia as the source,
+  with a link to the original page where possible; mark any processed,
+  adapted or summarised version as such and do not attribute it to the bank;
+  do not suggest that the bank endorses your work, and do not use its name or
+  logo without written consent; do not show its pages in frames; and if you
+  sell material containing the information, tell buyers it is free on the
+  bank's site.
+- The bank's [conditions for the use of ESCB statistics](https://www.bancaditalia.it/statistiche/condizioni-utilizzo/)
+  let anyone use the statistics free of charge, for commercial or
+  non-commercial purposes, provided the source is cited ("Source: Banca
+  d'Italia") and the content is not modified. Data from third-party sources
+  are not covered without their originator's consent.
+
+Only the datasets in the bank's open-data catalogue (published on
+dati.gov.it) are licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); most BDS tables,
+such as BMK0100, are not in it.
+
+For example: "Source: Banca d'Italia, Base dati statistica (BDS)", with the
+table's link. The package ships no data. The test fixtures keep the layout,
+codes and descriptions of the service's answers, but every data value in them
+is made up (see `tests/fixtures/NOTICE.md`); they are left out of the
+published package. Not affiliated with or endorsed by the Banca d'Italia.
