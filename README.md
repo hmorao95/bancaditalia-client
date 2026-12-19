@@ -157,7 +157,11 @@ the `DATA_OSS` date column) raises a `ValueError`; read it with
 full; later runs fetch them again (the service always sends the whole
 history), append new dates and overwrite any value, unit or description the
 bank has revised, whatever its date. Tables not yet in the file are added; if
-nothing changed, the file is not touched.
+nothing changed, the file is not touched. The update is wrapkit's
+`update_frame`: the file is sorted by table, series, description and date and
+has the same bytes on every run, and a stored file with columns other than the
+tidy ones raises `wrapkit.incremental.SchemaChangeError` instead of being
+rewritten.
 
 ```python
 client = BdIClient()
