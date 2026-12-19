@@ -5,6 +5,7 @@ from __future__ import annotations  # For postponed evaluation of annotations
 import pandas as pd  # For reading the updated CSV
 import pytest  # For approximations and raised errors
 import responses  # For mocking the service
+from wrapkit.incremental import SchemaChangeError  # For the column-change error
 
 from tests.conftest import (
     BMK,  # For the benchmark table code
@@ -54,6 +55,21 @@ def test_update_csv_picks_up_revisions_and_new_dates(client, tmp_path):
     assert len(final) == 110
     row = final[(final["series_code"] == BTP10) & (final["date"] == "2025-01-01")]
     assert row["value"].item() == pytest.approx(1.1)
+
+
+@responses.activate
+def test_update_csv_refuses_other_columns(client, tmp_path):
+    """This function checks that a stored file with other columns raises and is left as it is."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    path = tmp_path / "yields.csv"
+    client.update_csv(path, BMK)
+    stored = pd.read_csv(path)
+    stored["note"] = "x"
+    stored.to_csv(path, index=False)
+    written = path.read_bytes()
+    with pytest.raises(SchemaChangeError, match="note"):
+        client.update_csv(path)
+    assert path.read_bytes() == written
 
 
 def test_update_csv_needs_tables_on_first_run(client, tmp_path):

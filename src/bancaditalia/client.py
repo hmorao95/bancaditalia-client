@@ -43,8 +43,7 @@ from wrapkit.http import (
 )
 from wrapkit.incremental import (
     read_existing,  # For reading a stored CSV
-    select_new,  # For picking new or revised rows
-    upsert,  # For merging new rows into a CSV
+    update_frame,  # For updating a stored CSV in place
 )
 from wrapkit.io import write_frame  # For writing CSV, Excel and Parquet files
 from wrapkit.log import package_logger  # For the package logger
@@ -804,7 +803,10 @@ class BdIClient(BaseClient):
         history) and compare every row with the file: new dates are appended,
         and revised values, units or descriptions overwrite the stored ones,
         whatever their date. Tables not yet in the file are added. The file is
-        left untouched when nothing is new or revised.
+        left untouched when nothing is new or revised. The update is wrapkit's
+        ``update_frame``: the file is sorted by table, series, description and
+        date, and has the same bytes on every run. A stored file with columns other
+        than the tidy ones raises ``wrapkit.incremental.SchemaChangeError``.
 
         Args:
             path: The CSV file to create or update.
@@ -815,36 +817,27 @@ class BdIClient(BaseClient):
             The rows newly added or revised (empty when the file was current).
         """
         csv_path = Path(path)
-        existed = csv_path.exists()
-        existing_df = _load_existing(csv_path if existed else None)
-        fresh = self.get_observations(_tables_for(existing_df, tables))
-        keys = ["table", "series_code", "date"]
-        changed = select_new(
+        fresh = self.get_observations(_tables_for(_load_existing(csv_path), tables))
+        result = update_frame(
+            csv_path,
             fresh,
-            existing_df,
-            keys,
-            ["value", "unit", "description"],
-            date_cols=["date"],
+            ["table", "series_code", "date"],
+            [*TIDY_DIMS, "date"],
+            value_cols=["value", "unit", "description"],
+            number_cols=["value"],
         )
-        if changed.empty and existed:
+        if result.created:
+            _log.info("Created %s with %d rows", csv_path, result.rows)
+        elif not result.written:
             _log.info("%s is already up to date", csv_path)
-            return changed
-        combined = (
-            changed
-            if existing_df.empty
-            else upsert(existing_df, changed, keys, date_cols=["date"])
-        )
-        write_frame(tidy_frame(combined, TIDY_DIMS), csv_path, "csv")
-        if existed:
+        else:
             _log.info(
                 "Added or revised %d observations in %s (%d rows total)",
-                len(changed),
+                len(result.changes),
                 csv_path,
-                len(combined),
+                result.rows,
             )
-        else:
-            _log.info("Created %s with %d rows", csv_path, len(combined))
-        return changed
+        return result.changes
 
 
 # --------------------------------------------------------------------------- #

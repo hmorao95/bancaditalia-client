@@ -47,7 +47,7 @@ from PyPI (`wrapkit>=0.11,<0.12` in `pyproject.toml`): the client base class
 (`wrapkit.client.BaseClient`), the package logger and CLI logging, the CLI runner (`wrapkit.cli.run`) and `as_text`, retries, the
 throttle and the User-Agent, the tidy shape's column order/dtypes/sort, period
 bounds (`period_start`/`period_end`), polars conversion, the incremental
-helpers (`read_existing`, `select_new`, `upsert`) and every frame write
+helpers (`read_existing`, and `update_frame` for `update_csv`) and every frame write
 (`wrapkit.io.write_frame`). Fix shared bugs there, release it to PyPI, then
 raise the bound here. The service is not SDMX, so `wrapkit.sdmx` is not used.
 These stay here: URL building, the archive walk, the BDS CSV layouts, the
