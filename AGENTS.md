@@ -188,11 +188,14 @@ apart, plus the documentation pages and the live smoke runs.
   for the Infostat "MySpace" workspace). `RATE_LIMIT =
   RateLimit(per_minute=12)` (one request every 5 s), throttle key
   `a2a.bancaditalia.it`. Keep every request behind the throttle.
-- **Terms:** the copyright page releases the bank's statistics and open data
-  under CC BY 4.0 (credit the Banca d'Italia, indicate changes); content must
-  be reproduced accurately, the name and logo not used to suggest
-  endorsement, and buyers of material containing it told it is free on the
-  bank's site. Fixtures may therefore be real (trimmed) answers.
+- **Terms:** the copyright page puts the BDS under the bank's general reuse
+  conditions (reproduce accurately, credit the Banca d'Italia, mark adapted
+  versions, no implied endorsement, no framing, tell buyers it is free); the
+  ESCB conditions allow free use, commercial included, with "Source: Banca
+  d'Italia" and the content not modified. CC BY 4.0 covers only the
+  open-data catalogue, which most BDS tables are not in. Fixtures therefore
+  keep layout, codes and descriptions but carry made-up data values; never
+  commit real values.
 - **Firewall:** the host sits behind a web firewall (F5 cookies `TS01...` on
   every answer). No rejection was met; its page ("The requested URL was
   rejected ... Your support ID is: N") is detected by `_REJECTED` /
@@ -313,9 +316,11 @@ apart, plus the documentation pages and the live smoke runs.
 Keep `CITATION.cff` and the README citation in step with each release (the
 author e-mail is the GitHub no-reply address), and keep the README "Data and
 terms" section true: the MIT License covers the code only, the data are the
-Banca d'Italia's under CC BY 4.0 (credit the bank, indicate changes), and no
-data is shipped in the package (the sdist and wheel leave `tests/` out).
-Credit the source in `tests/fixtures/NOTICE.md` for any new fixture.
+Banca d'Italia's under its general reuse conditions and the ESCB conditions
+(credit the bank, do not modify; CC BY 4.0 only for the open-data catalogue),
+and no data is shipped in the package (the sdist and wheel leave `tests/`
+out). Credit the source in `tests/fixtures/NOTICE.md` for any new fixture, and
+make its data values up.
 
 ## Git and releases
 

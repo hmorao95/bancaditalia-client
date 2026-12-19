@@ -36,8 +36,8 @@ def test_observations(capsys):
     text = main(
         ["observations", "--wide", BMK, "--series", BTP10, "--start", "2026-10"]
     )
-    assert text.splitlines() == ["date," + BTP10, "2026-10-01,4.67973"]
-    assert "4.67973" in capsys.readouterr().out
+    assert text.splitlines() == ["date," + BTP10, "2026-10-01,1.1"]
+    assert "2026-10-01,1.1" in capsys.readouterr().out
 
 
 @responses.activate
@@ -110,7 +110,7 @@ def test_file_commands(tmp_path):
     assert main(["download", str(archive), BMK, "--content", "DATA"]) == (
         f"Wrote {archive}"
     )
-    assert archive.stat().st_size == 781
+    assert archive.stat().st_size == 408
 
 
 @responses.activate

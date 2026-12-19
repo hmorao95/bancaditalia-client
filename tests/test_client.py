@@ -144,7 +144,7 @@ def test_get_observations_tidy(client, sleeps):
     btp = frame[frame["series_code"] == BTP10].reset_index(drop=True)
     assert btp["date"].iloc[0] == pd.Timestamp("2025-01-01")
     assert btp["date"].iloc[-1] == pd.Timestamp("2026-10-01")
-    assert btp["value"].iloc[-1] == pytest.approx(4.67973)
+    assert btp["value"].iloc[-1] == pytest.approx(1.1)
     assert btp["description"].iloc[0] == "Gross yield of benchmark 10-year BTP"
     assert btp["unit"].iloc[0] == "Pure numbers"
     assert set(frame["table"]) == {BMK}
@@ -163,7 +163,7 @@ def test_get_observations_italian_decimal_comma():
     add_route(BMK, "bmk0100_all_it.zip", lang="IT")
     with BdIClient(lang="it") as client:
         frame = client.get_observations(BMK, series=BTP10)
-    assert frame["value"].iloc[-1] == pytest.approx(4.67973)
+    assert frame["value"].iloc[-1] == pytest.approx(1.1)
     assert frame["description"].iloc[0] == "Rendimento lordo BTP decennale benchmark"
     assert frame["unit"].iloc[0] == "Numero puro"
 
@@ -260,7 +260,7 @@ def test_get_publication(client):
     assert sorted(set(frame["table"])) == ["TCCE0325", "TCCE0400"]
     debt = frame[frame["series_code"] == DEBT].reset_index(drop=True)
     assert debt["date"].iloc[-1] == pd.Timestamp("2026-09-01")
-    assert debt["value"].iloc[-1] == pytest.approx(3211587.2)
+    assert debt["value"].iloc[-1] == pytest.approx(1700000.0)
     assert debt["unit"].iloc[0] == "Euros (Millions)"
     assert debt["description"].iloc[0] == "General Government: gross debt"
     annual = frame[frame["table"] == "TCCE0400"]
@@ -349,7 +349,7 @@ def test_download(client, tmp_path):
     add_route(BMK, "bmk0100_data_en.zip", content="DATA")
     path = client.download(tmp_path / "sub" / "bmk.zip", BMK, content="data")
     assert path.read_bytes().startswith(b"PK\x03\x04")
-    assert path.stat().st_size == 781
+    assert path.stat().st_size == 408
 
 
 # -- errors ------------------------------------------------------------------
