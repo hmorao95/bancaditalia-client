@@ -235,10 +235,11 @@ apart, plus the documentation pages and the live smoke runs.
   `Export.from_zip` walks all of these; a file is metadata when its name holds
   `LEGEND`, `STRUCTURE` or `DOMAIN`, otherwise data of the table its inner
   archive (or `{CODE}_DATA.csv`) names, else of the asked code.
-- Only time-series tables were seen. The manual's export dialog also offers a
-  "multidimensional" layout, which the A2A service did not return for these
-  tables; a data file that does not start with `DATA_OSS` raises
-  `ValueError` and `read_tables()` returns it as text.
+- Not every table is a time series: in the `BAM` publication (23 December
+  2026, 48 tables) `TUFF0100` starts with `DATA_PROV` and `OPM0100` with
+  `DATA_REGOLAM`. `get_publication` leaves such tables out with a warning;
+  `get_observations`, where the user names the table, raises `ValueError`;
+  `read_tables()` returns them as text.
 
 ### CSV format
 

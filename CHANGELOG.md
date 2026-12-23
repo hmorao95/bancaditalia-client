@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `get_publication("BAM")` (Money and banking: national series) works; it always
+  raised `ValueError: Table TUFF0100 is not a time-series table`, also when
+  `series` named a series of another table. Two of that publication's 48 tables,
+  `OPM0100` and `TUFF0100`, are not time series. `get_publication()`, and
+  `bancaditalia publication` on the command line, now leave such tables out and
+  log a warning with their codes; `read_tables()` returns them. A publication
+  without any time-series table still raises, and so does `get_observations()`,
+  where you name the table.
+
 ### Changed
 
 - `update_csv()` runs on wrapkit's shared update, `update_frame`, instead of

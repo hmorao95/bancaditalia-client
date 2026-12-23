@@ -278,6 +278,47 @@ def test_get_publication_series_wide_polars(client):
     assert frame.height == 12
 
 
+def _mixed_publication(*, time_series: bool = True) -> bytes:
+    """This function builds a made-up publication with a table that is not a time series."""
+    tables: dict[str, str | bytes] = {
+        "T2_EN.zip": make_zip({"x-MULTIDIM.csv": '"DATA_PROV";"TASSO"\n"A";"4.5"\n'})
+    }
+    if time_series:
+        data = '"DATA_OSS";"S.M.1"\n"2026/10/31";"12.5"\n"2026/09/30";"11.5"\n'
+        tables["T1_EN.zip"] = make_zip({"x-TIMESERIES.csv": data})
+    return make_zip({"BAM_DATA.zip": make_zip(tables)})
+
+
+@responses.activate
+@pytest.mark.parametrize("series", [None, "S.M.1"])
+def test_get_publication_leaves_other_tables_out(client, caplog, series):
+    """This function checks that a table that is not a time series is skipped, with a warning."""
+    add_route("BAM", _mixed_publication(), object_type="PUBLICATION")
+    with caplog.at_level("WARNING", logger="bancaditalia"):
+        frame = client.get_publication("BAM", series=series)
+    assert frame["table"].tolist() == ["T1", "T1"]
+    assert frame["value"].tolist() == [11.5, 12.5]
+    assert "Left out 1 table(s) of BAM that are not time series: T2" in caplog.text
+
+
+@responses.activate
+def test_get_publication_without_time_series(client):
+    """This function checks that a publication with no time-series table at all is an error."""
+    body = _mixed_publication(time_series=False)
+    add_route("BAM", body, object_type="PUBLICATION")
+    with pytest.raises(ValueError, match="Table T2 is not a time-series table"):
+        client.get_publication("BAM")
+
+
+@responses.activate
+def test_get_publication_without_other_tables_is_quiet(client, caplog):
+    """This function checks that nothing is logged when every table is a time series."""
+    add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
+    with caplog.at_level("WARNING", logger="bancaditalia"):
+        client.get_publication(FPI)
+    assert not caplog.records
+
+
 # -- metadata ----------------------------------------------------------------
 
 

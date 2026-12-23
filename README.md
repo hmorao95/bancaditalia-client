@@ -121,8 +121,8 @@ The export service has **no search or catalogue request**. Table codes
 "Statistical table" code of each table) and in the PDF statistical
 publications. Two ways in through this client:
 
-- `get_publication(code)` fetches every table of a publication in one request;
-  its `table` column names each table.
+- `get_publication(code)` fetches every time-series table of a publication in
+  one request; its `table` column names each table.
 - `list_series(code, object_type="PUBLICATION")` lists a publication's series
   with their descriptions.
 
@@ -148,8 +148,11 @@ returns a `polars.DataFrame` (install the `polars` extra:
 `pip install "bancaditalia-client[polars]"`).
 
 A table that is not a time-series table (its data file does not start with
-the `DATA_OSS` date column) raises a `ValueError`; read it with
-`read_tables()`, which returns every data file as it is, cells as text.
+the `DATA_OSS` date column) raises a `ValueError` in `get_observations()`;
+read it with `read_tables()`, which returns every data file as it is, cells as
+text. `get_publication()` leaves such tables out and logs a warning with their
+codes (`BAM` has two, `OPM0100` and `TUFF0100`); it raises only when the
+publication has no time-series table.
 
 ## Incremental updates
 
