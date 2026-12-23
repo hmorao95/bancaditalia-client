@@ -415,6 +415,25 @@ def _period_start(dates: pd.Series, frequency: str) -> pd.Series:
     return start.where(month_end, dates)
 
 
+def _other_tables(data: dict[str, str]) -> list[str]:
+    """
+    This function lists the tables that are not time-series tables.
+
+    Args:
+        data: The data CSV of each table, keyed by table code.
+
+    Returns:
+        The codes of the tables whose first column is not ``DATA_OSS``.
+    """
+    heads = {
+        table: pd.read_csv(io.StringIO(text), sep=";", dtype=str, nrows=0).columns
+        for table, text in data.items()
+    }
+    return [
+        table for table, head in heads.items() if head.empty or head[0] != DATE_COLUMN
+    ]
+
+
 def _table_frame(  # ruff: ignore[too-many-parameters] - keyword-only lookups
     table: str,
     text: str,

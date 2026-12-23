@@ -18,6 +18,7 @@ structure or its domains. The client unpacks them into typed
 from __future__ import annotations  # For postponed evaluation of annotations
 
 import re  # For spotting the firewall's rejection page
+from dataclasses import replace  # For an archive without some of its tables
 from pathlib import Path  # For the output file paths
 from typing import (
     TYPE_CHECKING,  # For imports needed only by the type checker
@@ -58,6 +59,7 @@ from bancaditalia.models import (
     TIDY_DIMS,  # For the tidy dimensions
     ZIP_MAGIC,  # For telling a ZIP archive from an error page
     Export,  # For the unpacked archive
+    _other_tables,  # For the tables that are not time series
 )
 
 if TYPE_CHECKING:
@@ -612,7 +614,9 @@ class BdIClient(BaseClient):
 
         One ``ALL`` request for the whole publication (see
         :data:`PUBLICATIONS`). A series that appears in several of its tables
-        appears once per table.
+        appears once per table. Tables that are not time series (``BAM`` has
+        two) are left out, and a logged warning names them; read them with
+        :meth:`read_tables`.
 
         Args:
             publication: A publication code (``FPI``).
@@ -628,12 +632,24 @@ class BdIClient(BaseClient):
 
         Raises:
             NotFoundError: If the service refuses the publication code.
-            ValueError: If a table is not a time-series table, or a bound
-                cannot be parsed.
+            ValueError: If none of the tables is a time-series table, or a
+                bound cannot be parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         keep = _normalise_codes(series, "series") if series is not None else None
         bounds = _bounds(start, end)
         export = self.export(publication, content="ALL", object_type="PUBLICATION")
+        others = _other_tables(export.data)
+        # With no time-series table at all, observations() raises.
+        if others and len(others) < len(export.data):
+            _log.warning(
+                "Left out %d table(s) of %s that are not time series: %s; "
+                "read them with read_tables()",
+                len(others),
+                export.object_id,
+                ", ".join(others),
+            )
+            kept = {t: text for t, text in export.data.items() if t not in others}
+            export = replace(export, data=kept)
         frame = export.observations(decimal_comma=self.lang == "it", series=keep)
         frame = _filter_dates(frame, bounds)
         _log.info(
