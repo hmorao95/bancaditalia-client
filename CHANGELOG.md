@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Fixed
 
 - `get_publication("BAM")` (Money and banking: national series) works; it always
@@ -27,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stored file with columns other than the tidy ones now raises
   `wrapkit.incremental.SchemaChangeError` and is left as it is; it used to be
   rewritten without the extra columns.
-- Require wrapkit 0.11 (`wrapkit>=0.11,<0.12`). Nothing changes for users of this package: 0.11 adds a shared update engine (`wrapkit.incremental.update_frame`) that a later release may use.
+- Require wrapkit 0.11 (`wrapkit>=0.11,<0.12`).
 - Require wrapkit 0.10 (`wrapkit>=0.10,<0.11`). Every answer the client receives is now recorded with its time and hashes, the client can record and replay snapshots, and files written through `wrapkit.io.write_frame` are now the same bytes on every run and OS (CSV with `\n` line endings).
 - "Data and terms", AGENTS.md and `tests/fixtures/NOTICE.md` state the terms
   that apply to the BDS: the bank's general reuse conditions and its
@@ -122,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network-free test suite on trimmed recorded answers, one opt-in live smoke
   test, Sphinx docs, CI, docs and release-triggered publish workflows.
 
-[Unreleased]: https://github.com/hmorao95/bancaditalia-client/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hmorao95/bancaditalia-client/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/hmorao95/bancaditalia-client/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hmorao95/bancaditalia-client/compare/0cba0b7ed56c...v0.2.0
 [0.1.0]: https://github.com/hmorao95/bancaditalia-client/tree/0cba0b7ed56c
