@@ -19,7 +19,7 @@ from bancaditalia.models import Export  # For re-exporting the export archive re
 
 # Keep in sync with [project.version] in pyproject.toml and CITATION.cff. The
 # client reads it (when a client is built) for its User-Agent.
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 # __all__ defines the supported API and what `from bancaditalia import *` exposes.
 __all__ = [
