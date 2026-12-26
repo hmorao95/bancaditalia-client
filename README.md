@@ -140,6 +140,11 @@ and date:
 | `value` | `float64` |
 | `unit` | The series' unit, with the scale when it is a multiplier (for example `Euros (Millions)`, `Percentage of gdp`, `Pure numbers`) |
 
+`unit` repeats the bank's own metadata, scale included. For the survey on
+household income and wealth (`IBF`) they give the scale `Ten` for every series
+(`Euros (Ten)`, `Pure numbers (Ten)`), which does not fit the values: times ten,
+the Gini index would exceed 100. Use those values as they are.
+
 The export pads every series of a table to the same dates and leaves a cell
 empty where a series has no value (before it starts, after it ends); those
 rows are left out. Rows are sorted by `table`, `series_code`, then `date`.

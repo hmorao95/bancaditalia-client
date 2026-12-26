@@ -266,7 +266,10 @@ apart, plus the documentation pages and the live smoke runs.
   (classification variable), `AT` (attribute), `MS` (measure). Useful
   variables: `FREQ` (`FREQUENZA`: `M`, `A`, ...), `UNMIS` (unit; an `AT` in
   `BMK0100`, absent as an `AT` but present as a key `VC` in some `FPI`
-  series), `SCALA` (`-2` = two decimals, `6` = millions), `DESCRIPTION`
+  series), `UNIT_MEASURE` (unit, domain `CL_UNIT`, instead of `UNMIS` in
+  `SHI0100`; no series of the publications looked at has both), `SCALA` (`-2` =
+  two decimals, `6` = millions, `99` = not known, in one series of `BMON0100`;
+  `1` = ten in all of `IBF`, where it does not fit the values), `DESCRIPTION`
   (upper-case title). Ends with a blank row and a type legend.
 - Domain: `Domain;Element;Description`; some descriptions stay Italian in
   English exports ("NORMALE").

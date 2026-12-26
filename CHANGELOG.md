@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `unit` is filled in for table `SHI0100` (securities holdings by sector), also
+  in `get_publication("MFN")`: `EURO (Millions)`. The bank names the unit of these
+  series in the variable `UNIT_MEASURE`, and only `UNMIS` was read, so every row
+  had an empty unit and nothing said that the values are in millions. Values,
+  dates and codes were right. **Files with this table have an empty `unit` in its
+  rows, in every version so far.** `update_csv()` fills it in, in place: the
+  number of rows and the values stay as they are, and these rows are returned once
+  as revised, because `unit` is one of the compared columns. Fetch other files
+  again.
+- The scale `Information not determinable` is no longer added to a unit as if it
+  were a multiplier. This concerns one series, `BAM_BMON.M.ROB02.770.939.777` in
+  table `BMON0100` (final day of the reserve base maintenance period), whose unit is
+  now `INFORMAZIONE NON PREVISTA`, the bank's own words. The next `update_csv()`
+  corrects a stored file in the same way.
+
 ## [0.3.0] - 2026-12-24
 
 ### Fixed

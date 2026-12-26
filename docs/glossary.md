@@ -35,7 +35,7 @@ DATA_OSS
   day of the period). The client's tidy `date` is the period's first day.
 
 UNMIS and SCALA
-  The unit and scale variables of a series' structure. The tidy `unit` is the
-  unit's description, followed by the scale when it is a multiplier:
-  "Euros (Millions)".
+  The unit and scale variables of a series' structure; some tables name the
+  unit in `UNIT_MEASURE` instead. The tidy `unit` is the unit's description,
+  followed by the scale when it is a multiplier: "Euros (Millions)".
 ```

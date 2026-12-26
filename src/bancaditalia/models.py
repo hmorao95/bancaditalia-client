@@ -48,6 +48,10 @@ _METADATA_KINDS = ("LEGEND", "STRUCTURE", "DOMAIN")
 # last day of their period; the tidy ``date`` is the first day.
 _PERIOD_MONTHS = {"M": 1, "Q": 3, "S": 6, "H": 6, "A": 12, "Y": 12}
 
+# The ``SCALA`` code for "Information not determinable": the one positive code
+# that is not a power of ten.
+_UNKNOWN_SCALE = "99"
+
 # Each table's data, structure and domain columns, in file order (the header
 # names differ between English and Italian, so they are set by position).
 _LEGEND_COLUMNS = ("object_type", "code", "description")
@@ -321,9 +325,11 @@ def _units(structure: pd.DataFrame, domains: pd.DataFrame) -> dict[str, str]:
     This function maps series codes to their unit, with the scale when it is a multiplier.
 
     The unit is the description of the series' ``UNMIS`` code ("Euros",
-    "Percentage of gdp"). A positive ``SCALA`` code is a power of ten whose
-    description names it ("Millions"), and is added: "Euros (Millions)". A
-    negative one gives the number of decimals and is left out.
+    "Percentage of gdp"), or of its ``UNIT_MEASURE`` code in the tables that
+    name the unit there (``SHI0100``: "EURO"). A positive ``SCALA`` code is a
+    power of ten whose description names it ("Millions"), and is added as the
+    bank gives it: "Euros (Millions)". A negative one gives the number of
+    decimals, and 99 says that the scale is not known; both are left out.
 
     Args:
         structure: The structure frame.
@@ -348,7 +354,14 @@ def _units(structure: pd.DataFrame, domains: pd.DataFrame) -> dict[str, str]:
         label = names.get((str(domain), str(value)), str(value))
         if variable == "UNMIS":
             units[str(code)] = label
-        elif variable == "SCALA" and str(value).isdigit() and int(value) > 0:
+        elif variable == "UNIT_MEASURE":
+            units.setdefault(str(code), label)
+        elif (
+            variable == "SCALA"
+            and str(value).isdigit()
+            and int(value) > 0
+            and value != _UNKNOWN_SCALE
+        ):
             scales[str(code)] = label
     return {
         code: f"{unit} ({scales[code]})" if code in scales else unit
