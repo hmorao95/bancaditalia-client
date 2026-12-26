@@ -140,7 +140,7 @@ and date:
 | `series_code` | The Banca d'Italia series code (string), for example `MFN_BMK.M.020.922.0.EUR.210` |
 | `description` | The series' description from the legend (string, in the client's language) |
 | `value` | `float64` |
-| `unit` | The series' unit, with the scale when it is a multiplier (for example `Euros (Millions)`, `Percentage of gdp`, `Pure numbers`) |
+| `unit` | The series' unit, with the scale when it is a multiplier (for example `Euros (Millions)`, `Percentage of gdp`, `Pure numbers`); for `IBF`, see below |
 
 Fortnightly series keep the bank's date, the last day of the period: the 15th or
 the last day of the month. This concerns the Treasury bill auctions (`BOT0100`)
@@ -150,7 +150,8 @@ compare months instead (`frame["date"].dt.to_period("M")`).
 `unit` repeats the bank's own metadata, scale included. For the survey on
 household income and wealth (`IBF`) they give the scale `Ten` for every series
 (`Euros (Ten)`, `Pure numbers (Ten)`), which does not fit the values: times ten,
-the Gini index would exceed 100. Use those values as they are.
+the Gini index would exceed 100, and the mean household income of 2022 would
+exceed 350,000 euros. Use those values as they are.
 
 The export pads every series of a table to the same dates and leaves a cell
 empty where a series has no value (before it starts, after it ends); those
@@ -167,9 +168,11 @@ warning with their codes (`BAM` has two, `OPM0100` and `TUFF0100`). It raises wh
 the publication has no time-series table, as `STASDP`, `STACORIS` and `EXSTA` did
 on 25 December 2026; use `read_tables("STASDP", object_type="PUBLICATION")`.
 
-`list_series()` also lists the tables that are not time series (`Multidimensional
-Cube`). Such a code in `series` raises a `ValueError` too. A code that is not in
-the legend at all matches nothing and gives no rows.
+`list_series()` also lists codes that are not time series: the publication, its
+key families and the tables of dimensions (`Multidimensional Cube`). In `series`
+they have no rows: a logged warning names them, and a `ValueError` is raised when
+no other code is asked for. A code that is not in the legend at all matches
+nothing and gives no rows.
 
 ## Incremental updates
 

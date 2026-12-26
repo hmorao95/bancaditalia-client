@@ -431,9 +431,9 @@ def test_get_publication_leaves_out_a_cube_that_starts_with_the_date(
 
 
 @responses.activate
-@pytest.mark.parametrize("series", ["T2_170", ["S.M.1", "T2_170"]])
+@pytest.mark.parametrize("series", ["T2_170", ["PAY", "T2_170"]])
 def test_listed_code_that_is_not_a_time_series_raises(client, series):
-    """This function checks that a code of the legend that has no time series is an error, not an empty frame."""
+    """This function checks that asking only for codes of the legend that have no time series is an error, not an empty frame."""
     cube = _CUBES["one value"]
     legend = {"T2_LEGEND.csv": _CUBE_LEGEND}
     for time_series in (True, False):
@@ -447,6 +447,52 @@ def test_listed_code_that_is_not_a_time_series_raises(client, series):
     ):
         with pytest.raises(ValueError, match=r"T2_170.*read_tables\(\)"):
             call()
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("series", "named"),
+    [
+        (["S.M.1", "T2_170"], "T2_170 (Multidimensional Cube);"),
+        # Every code that list_series() returns.
+        (
+            ["PAY", "T2_170", "S.M.1"],
+            "PAY (Publication), T2_170 (Multidimensional Cube);",
+        ),
+    ],
+)
+def test_other_codes_next_to_a_time_series_are_named(client, caplog, series, named):
+    """This function checks that a code without a time series does not stop the others: a warning names it."""
+    body = _publication_with_cube(_CUBES["one value"], time_series=True)
+    add_route("PAY", body, object_type="PUBLICATION")
+    data = '"DATA_OSS";"S.M.1"\n"2026/10/31";"12.5"\n"2026/09/30";"11.5"\n'
+    legend = {"T1_LEGEND.csv": _CUBE_LEGEND}
+    add_route("T1", make_zip({"T1_DATA.csv": data, **legend}))
+    for call, asked in (
+        (client.get_publication, "PAY"),
+        (client.get_observations, "T1"),
+    ):
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="bancaditalia"):
+            frame = call(asked, series=series)
+        assert frame["value"].tolist() == [11.5, 12.5]
+        assert (
+            f"{asked} does not list these codes as time series: {named}" in caplog.text
+        )
+
+
+@responses.activate
+def test_message_names_ten_codes_at_most(client):
+    """This function checks that a long legend asked for as a whole does not give a page of codes."""
+    codes = [f"T{number}" for number in range(100, 112)]
+    legend = '"Object Type";"Code";"Description"\n' + "".join(
+        f'"Multidimensional Cube";"{code}";""\n' for code in codes
+    )
+    data = '"DATA_OSS";"S.M.1"\n"2026/10/31";"12.5"\n'
+    add_route("T1", make_zip({"T1_DATA.csv": data, "T1_LEGEND.csv": legend}))
+    expected = r"T100 \(Multidimensional Cube\), .*, T109 \(\S+ Cube\) and 2 more;"
+    with pytest.raises(ValueError, match=expected):
+        client.get_observations("T1", series=codes)
 
 
 @responses.activate

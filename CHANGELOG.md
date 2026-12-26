@@ -22,9 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `get_publication("STASDP", series="TSP00224_1700818")` returned an empty frame,
   as if the bank had no data, although `list_series()` shows the code and its table
   has values. The code belongs to a table of dimensions and values, not to a time
-  series. Such codes now raise `ValueError`, which points to `read_tables()`, in
+  series. `series` with only such codes (or the code of a publication or key
+  family) now raises `ValueError`, which points to `read_tables()`, in
   `get_publication()`, `get_observations()`, the file writers and the command
-  line. A code that the bank does not list still gives no rows.
+  line. Next to other codes, as in the full list that `list_series()` returns, they
+  are named in a logged warning and the rows of the others come as before. A code
+  that the bank does not list still gives no rows.
 - A `start` after the `end` raises `ValueError` before any request, in Python and
   on the command line. `to_csv()`, `to_excel()` and `to_parquet()` found no rows
   and wrote that over an existing file of the same name: only the header was left,
@@ -34,9 +37,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--start 2025.10` and `--end 2025.10` mean October. The command line read the
   month as the number 2025.1 and took it for January. The documented `2025-10` was
   right. **Fetch again files made with a month written with a dot that ends in
-  10**: they start, or end, in January of that year. In Python, a bound given as
-  such a number (`start=2025.10`, not `start="2025.10"`) raises `ValueError`, as
-  its last zero is lost before the client sees it.
+  10**: they start, or end, in January of that year. In Python, a bound given as a
+  number with decimals raises `ValueError`: `start=2025.10` was read as January, as
+  its last zero is lost before the client sees it. This also refuses numbers that
+  were read correctly, such as `start=2025.5`; write `start="2025-05"`. Whole
+  numbers (`start=2025`) are valid as before.
 - Command output redirected to a file on Windows has no blank line after each row,
   and none at the end on any system. pandas skips such lines, so files read with
   it were right; `to-csv` and `update-csv` always wrote correct files.

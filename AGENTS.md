@@ -242,13 +242,17 @@ apart, plus the documentation pages and the live smoke runs.
   `VALORE`), with dates written `2020-12-31`: 34 of the 43 tables of `STASDP`, 26
   of 96 in `STACORIS` and 283 of 401 in `EXSTA` (25 December 2026; these three
   publications have no time-series table). Only the columns of a time-series
-  table all have a dot in their name (`_is_time_series`). `get_publication`
-  leaves the other tables out with a warning; `get_observations`, where the user
-  names the table, raises `ValueError`; `read_tables()` returns them as text.
+  table all have a dot in their name (`_is_time_series`). This is true of all 693
+  tables of the eight publications looked at, but is read off the files, not taken
+  from the manual; `STABOL`, `STAMEN`, `STAFINRA`, `STAATER`, `CFI`, `FPR`, `FPE`,
+  `SDDS` and most of `FPI` were not looked at. `get_publication` leaves the other
+  tables out with a warning; `get_observations`, where the user names the table,
+  raises `ValueError`; `read_tables()` returns them as text.
 - The legend lists such a table as `Multidimensional Cube`, with a code without
-  dots (`TUFF0100`, `TSP00224_1700818`). `series` with such a code raises
-  `ValueError` (`_check_time_series`): it names no column, and an empty frame
-  would look like missing data.
+  dots (`TUFF0100`, `TSP00224_1700818`). `series` with only such codes raises
+  `ValueError` (`_check_time_series`): they name no column, and an empty frame
+  would look like missing data. Next to other codes they are named in a warning,
+  because `list_series()` returns both kinds.
 
 ### CSV format
 
