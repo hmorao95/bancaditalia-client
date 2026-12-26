@@ -151,6 +151,38 @@ def test_metadata_commands_for_publications():
     assert "Millions" in main(["domains", FPI, "--publication"])
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["series", BMK],
+        ["structure", BMK],
+        ["domains", BMK],
+        ["observations", BMK, "--series", BTP10],
+        ["publication", FPI, "--start", "2026"],
+        ["new-observations", "old.csv", BMK],
+    ],
+)
+@responses.activate
+def test_redirected_output_has_no_blank_lines(command, tmp_path, monkeypatch):
+    """This function checks that CSV text sent to a file has one line per row, on Windows too."""
+    for content in ("LEGEND", "STRUCTURE", "DOMAIN"):
+        name = f"bmk0100_{content.lower()}_en.zip"
+        add_route(BMK, name, content=content)
+    add_route(BMK, "bmk0100_all_en.zip")
+    add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
+    monkeypatch.chdir(tmp_path)
+    main(["to-csv", "old.csv", BMK, "--end", "2026-08"])
+    out = tmp_path / "out.csv"
+    with out.open("w", encoding="utf-8") as stream:
+        monkeypatch.setattr(sys, "stdout", stream)
+        main(command)
+
+    # Bytes: reading as text would hide the "\r\r\n" line ends.
+    lines = out.read_bytes().decode("utf-8").splitlines()
+    assert len(lines) > 1
+    assert all(lines)
+
+
 @responses.activate
 def test_file_commands(tmp_path):
     """This function checks that to-csv, to-excel, to-parquet and download report what they wrote."""

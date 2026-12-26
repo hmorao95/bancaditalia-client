@@ -125,8 +125,12 @@ def _bound(text: str) -> str | None:
 
 
 def _csv(frame: pd.DataFrame) -> str:
-    """
-    This function renders a frame as CSV text with ISO dates.
+    r"""
+    This function renders a frame as the CSV text a command prints, with ISO dates.
+
+    pandas ends lines with ``"\r\n"`` on Windows, which redirected output turns
+    into ``"\r\r\n"``: a blank line after every row. The last line end is left
+    out, as Fire's ``print`` adds one.
 
     Args:
         frame: The frame.
@@ -134,7 +138,8 @@ def _csv(frame: pd.DataFrame) -> str:
     Returns:
         The CSV text.
     """
-    return frame.to_csv(index=False, date_format="%Y-%m-%d")
+    text = frame.to_csv(index=False, date_format="%Y-%m-%d", lineterminator="\n")
+    return text.removesuffix("\n")
 
 
 def _object_type(publication: bool) -> str:

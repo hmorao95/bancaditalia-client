@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   10**: they start, or end, in January of that year. In Python, a bound given as
   such a number (`start=2025.10`, not `start="2025.10"`) raises `ValueError`, as
   its last zero is lost before the client sees it.
+- Command output redirected to a file on Windows has no blank line after each row,
+  and none at the end on any system. pandas skips such lines, so files read with
+  it were right; `to-csv` and `update-csv` always wrote correct files.
 - Tables of dimensions and values that start with the date column, as time series
   do, are recognised. Payment system statistics (`STASDP`), credit conditions by
   sector (`STACORIS`) and the tables no longer updated (`EXSTA`) hold no time
