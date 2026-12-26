@@ -199,6 +199,70 @@ def test_inclusive_full_date_end(client):
 
 
 @responses.activate
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2026-09", "2025-01"),
+        ("2026", "2025"),
+        ("2025-03", "2025-02"),
+        ("2025-Q2", "2025-Q1"),
+        ("2025-02-02", "2025-02-01"),
+        (2026, 2025),
+    ],
+)
+def test_start_after_end_keeps_the_file(client, tmp_path, start, end):
+    """This function checks that exchanged bounds raise before any request, and a file of that name stays as it was."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
+    message = rf"start \({start}\) is after end \({end}\)"
+    for write, name in (
+        (client.to_csv, "y.csv"),
+        (client.to_excel, "y.xlsx"),
+        (client.to_parquet, "y.parquet"),
+    ):
+        path = tmp_path / name
+        path.write_bytes(b"an earlier extract")
+        with pytest.raises(ValueError, match=message):
+            write(path, BMK, start=start, end=end)
+        assert path.read_bytes() == b"an earlier extract"
+    with pytest.raises(ValueError, match=message):
+        client.get_publication(FPI, start=start, end=end)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("start", "end", "months"),
+    [
+        ("2025-03", "2025-03", 1),
+        ("2025-03-01", "2025-03-01", 1),
+        ("2025-03", "2025", 10),
+        ("2025", "2025-03", 3),
+        ("2025", "2025", 12),
+        ("2025-Q2", "2025-04", 1),
+        # After the last month the bank has: no error, and no rows.
+        ("2030", None, 0),
+    ],
+)
+def test_bounds_that_overlap_are_valid(client, start, end, months):
+    """This function checks that a start is compared with the end of the period that ``end`` names."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    frame = client.get_observations(BMK, series=BTP10, start=start, end=end)
+    assert len(frame) == months
+
+
+@responses.activate
+def test_a_number_with_decimals_is_not_a_bound(client):
+    """This function checks that 2025.10, the number 2025.1, is refused: it may be January or October."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
+    with pytest.raises(ValueError, match=r"start=2025\.1 is a number.*'2025-10'"):
+        client.get_observations(BMK, start=2025.10)
+    with pytest.raises(ValueError, match=r"end=2025\.1 is a number.*'2025-10'"):
+        client.get_publication(FPI, end=2025.10)
+
+
+@responses.activate
 def test_empty_selection(client):
     """This function checks that no matching series gives an empty tidy frame, and an empty wide one."""
     add_route(BMK, "bmk0100_all_en.zip")
@@ -308,6 +372,127 @@ def test_get_publication_without_time_series(client):
     add_route("BAM", body, object_type="PUBLICATION")
     with pytest.raises(ValueError, match="Table T2 is not a time-series table"):
         client.get_publication("BAM")
+
+
+# The legend of a publication with a table of dimensions; the time series is S.M.1.
+_CUBE_LEGEND = (
+    '"Object Type";"Code";"Description"\n'
+    '"Publication";"PAY";"Payments"\n'
+    '"Multidimensional Cube";"T2_170";"Users"\n'
+    '"Time series";"S.M.1";"A series"\n'
+)
+
+# Tables that start with DATA_OSS as a time-series table does, but go on with
+# dimensions and values.
+_CUBES = {
+    "one value": '"DATA_OSS";"ENTE";"VALORE"\n"2020-12-31";"110";"5"\n',
+    "two values": '"DATA_OSS";"ENTE";"ACCORDATO";"UTILIZZATO"\n"2020-12-31";"110";"5";"4"\n',
+    "readable dates": '"DATA_OSS";"ENTE";"VALORE"\n"2020/12/31";"110";"5"\n',
+}
+
+
+def _publication_with_cube(cube: str, *, time_series: bool) -> bytes:
+    """This function builds a made-up publication whose table T2 starts with DATA_OSS and holds dimensions."""
+    tables: dict[str, str | bytes] = {"T2_EN.zip": make_zip({"x-CUBE.csv": cube})}
+    if time_series:
+        data = '"DATA_OSS";"S.M.1"\n"2026/10/31";"12.5"\n"2026/09/30";"11.5"\n'
+        tables["T1_EN.zip"] = make_zip({"x-TIMESERIES.csv": data})
+    return make_zip({"PAY_DATA.zip": make_zip(tables), "PAY_LEGEND.csv": _CUBE_LEGEND})
+
+
+@responses.activate
+@pytest.mark.parametrize("series", [None, "S.M.1", "NOPE"])
+@pytest.mark.parametrize("cube", _CUBES.values(), ids=_CUBES.keys())
+def test_cube_that_starts_with_the_date_raises(client, cube, series):
+    """This function checks that a table of dimensions is refused by name, whatever ``series`` asks for."""
+    body = _publication_with_cube(cube, time_series=False)
+    add_route("PAY", body, object_type="PUBLICATION")
+    add_route("T2", make_zip({"T2_DATA.csv": cube}))
+    expected = r"Table T2 is not a time-series table .*read_tables\(\)"
+    with pytest.raises(ValueError, match=expected):
+        client.get_publication("PAY", series=series)
+    with pytest.raises(ValueError, match=expected):
+        client.get_observations("T2", series=series)
+
+
+@responses.activate
+@pytest.mark.parametrize("cube", _CUBES.values(), ids=_CUBES.keys())
+def test_get_publication_leaves_out_a_cube_that_starts_with_the_date(
+    client, caplog, cube
+):
+    """This function checks that such a table does not stop the publication's time series, or add to them."""
+    body = _publication_with_cube(cube, time_series=True)
+    add_route("PAY", body, object_type="PUBLICATION")
+    with caplog.at_level("WARNING", logger="bancaditalia"):
+        frame = client.get_publication("PAY")
+    assert frame["series_code"].tolist() == ["S.M.1", "S.M.1"]
+    assert frame["value"].tolist() == [11.5, 12.5]
+    assert "Left out 1 table(s) of PAY that are not time series: T2" in caplog.text
+
+
+@responses.activate
+@pytest.mark.parametrize("series", ["T2_170", ["PAY", "T2_170"]])
+def test_listed_code_that_is_not_a_time_series_raises(client, series):
+    """This function checks that asking only for codes of the legend that have no time series is an error, not an empty frame."""
+    cube = _CUBES["one value"]
+    legend = {"T2_LEGEND.csv": _CUBE_LEGEND}
+    for time_series in (True, False):
+        body = _publication_with_cube(cube, time_series=time_series)
+        add_route("PAY", body, object_type="PUBLICATION")
+    add_route("T2", make_zip({"T2_DATA.csv": cube, **legend}))
+    for call in (
+        lambda: client.get_publication("PAY", series=series),
+        lambda: client.get_publication("PAY", series=series),
+        lambda: client.get_observations("T2", series=series),
+    ):
+        with pytest.raises(ValueError, match=r"T2_170.*read_tables\(\)"):
+            call()
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("series", "named"),
+    [
+        (["S.M.1", "T2_170"], "T2_170 (Multidimensional Cube);"),
+        # Every code that list_series() returns.
+        (
+            ["PAY", "T2_170", "S.M.1"],
+            "PAY (Publication), T2_170 (Multidimensional Cube);",
+        ),
+    ],
+)
+def test_other_codes_next_to_a_time_series_are_named(client, caplog, series, named):
+    """This function checks that a code without a time series does not stop the others: a warning names it."""
+    body = _publication_with_cube(_CUBES["one value"], time_series=True)
+    add_route("PAY", body, object_type="PUBLICATION")
+    data = '"DATA_OSS";"S.M.1"\n"2026/10/31";"12.5"\n"2026/09/30";"11.5"\n'
+    legend = {"T1_LEGEND.csv": _CUBE_LEGEND}
+    add_route("T1", make_zip({"T1_DATA.csv": data, **legend}))
+    for call, asked in (
+        (client.get_publication, "PAY"),
+        (client.get_observations, "T1"),
+    ):
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="bancaditalia"):
+            frame = call(asked, series=series)
+        assert frame["value"].tolist() == [11.5, 12.5]
+        assert (
+            f"{asked} does not list these codes as time series: {named}" in caplog.text
+        )
+
+
+@responses.activate
+def test_message_names_ten_codes_at_most(client):
+    """This function checks that a long legend asked for as a whole does not give a page of codes."""
+    codes = [f"T{number}" for number in range(100, 112)]
+    legend = '"Object Type";"Code";"Description"\n' + "".join(
+        f'"Multidimensional Cube";"{code}";""\n' for code in codes
+    )
+    data = '"DATA_OSS";"S.M.1"\n"2026/10/31";"12.5"\n'
+    add_route("T1", make_zip({"T1_DATA.csv": data, "T1_LEGEND.csv": legend}))
+    expected = r"T100 \(Multidimensional Cube\), .*, T109 \(\S+ Cube\) and 2 more;"
+    with pytest.raises(ValueError, match=expected):
+        client.get_observations("T1", series=codes)
 
 
 @responses.activate

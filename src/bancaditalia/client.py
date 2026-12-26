@@ -549,17 +549,20 @@ class BdIClient(BaseClient):
 
         Returns:
             The tidy long shape: ``date`` (``datetime64[ns]``, the first day of
-            the period; the day for daily series), ``table``, ``series_code``,
-            ``description``, ``value`` (``float64``) and ``unit`` (the
-            series' unit, with the scale when it is a multiplier, as "Euros
-            (Millions)"), sorted by table, series code and date. Dates on which
-            a series has no value are left out. With ``wide=True``, one column
-            per series code.
+            the month, quarter, half-year or year; the day for daily series;
+            the bank's own date, the period's last day, for fortnightly ones),
+            ``table``, ``series_code``, ``description``, ``value``
+            (``float64``) and ``unit`` (the series' unit, with the scale when
+            it is a multiplier, as "Euros (Millions)"), sorted by table, series
+            code and date. Dates on which a series has no value are left out.
+            With ``wide=True``, one column per series code.
 
         Raises:
             NotFoundError: If the service refuses a table code.
-            ValueError: If a table is not a time-series table, or a bound
-                cannot be parsed.
+            ValueError: If a table is not a time-series table, if the table
+                lists every code of ``series`` as something else (one such code
+                next to others is named in a logged warning), if ``start`` lies
+                after ``end``, or if a bound cannot be parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         wanted = _normalise_codes(tables, "table")
         keep = _normalise_codes(series, "series") if series is not None else None
@@ -615,7 +618,8 @@ class BdIClient(BaseClient):
         One ``ALL`` request for the whole publication (see
         :data:`PUBLICATIONS`). A series that appears in several of its tables
         appears once per table. Tables that are not time series (``BAM`` has
-        two) are left out, and a logged warning names them; read them with
+        two, and all tables of ``STASDP``, ``STACORIS`` and ``EXSTA`` are of that
+        kind) are left out, and a logged warning names them; read them with
         :meth:`read_tables`.
 
         Args:
@@ -632,8 +636,10 @@ class BdIClient(BaseClient):
 
         Raises:
             NotFoundError: If the service refuses the publication code.
-            ValueError: If none of the tables is a time-series table, or a
-                bound cannot be parsed.
+            ValueError: If none of the tables is a time-series table, if the
+                publication lists every code of ``series`` as something else
+                (one such code next to others is named in a logged warning), if
+                ``start`` lies after ``end``, or if a bound cannot be parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         keep = _normalise_codes(series, "series") if series is not None else None
         bounds = _bounds(start, end)
@@ -927,7 +933,10 @@ def _bounds(
     start: str | None, end: str | None
 ) -> tuple[pd.Timestamp | None, tuple[pd.Timestamp, bool] | None]:
     """
-    This function parses the ``start`` and ``end`` bounds.
+    This function parses the ``start`` and ``end`` bounds, and refuses a start after the end.
+
+    Exchanged bounds would leave no rows, and a file writer would put that in
+    the place of an earlier file.
 
     Args:
         start: Lower bound text, or ``None``.
@@ -937,13 +946,27 @@ def _bounds(
         The first instant of ``start``, and the upper bound with whether it is
         inclusive: a period (year, quarter, month) ends at the exclusive start
         of the next one; a full date is inclusive.
+
+    Raises:
+        ValueError: If ``start`` lies after the period that ``end`` names, or a
+            bound is a number with decimals or cannot be parsed.
     """
+    for name, given in (("start", start), ("end", end)):
+        if isinstance(given, float):
+            msg = (
+                f"{name}={given} is a number with decimals, in which month 10 "
+                "looks like month 1; give it as text, such as '2025' or '2025-10'."
+            )
+            raise ValueError(msg)  # ruff: ignore[type-check-without-type-error] - an invalid argument is a ValueError here
     low = period_start(str(start)) if start is not None else None
     high: tuple[pd.Timestamp, bool] | None = None
     if end is not None:
         label = str(end)
         bound = period_end(label)
         high = (bound, bound == period_start(label))
+        if low is not None and (low > bound or (low == bound and not high[1])):
+            msg = f"start ({start}) is after end ({end})."
+            raise ValueError(msg)
     return low, high
 
 

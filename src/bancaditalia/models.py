@@ -21,9 +21,13 @@ from wrapkit.frames import (
     empty_tidy,  # For an empty tidy frame
     tidy_frame,  # For the tidy shape shared by the wrappers
 )
+from wrapkit.log import package_logger  # For the package logger
 
 if TYPE_CHECKING:
     from collections.abc import Iterable  # For the type of the series filter
+
+# The package logger, the one of ``bancaditalia.client``.
+_log = package_logger("bancaditalia")
 
 #: The dimension columns of the tidy shape, between ``date`` and ``value``.
 TIDY_DIMS = ("table", "series_code", "description")
@@ -45,8 +49,16 @@ _ALL_DATA = re.compile(r"^(?P<table>.+)_DATA\.csv$", re.IGNORECASE)
 _METADATA_KINDS = ("LEGEND", "STRUCTURE", "DOMAIN")
 
 # Months in one period of each frequency code. Observations are dated by the
-# last day of their period; the tidy ``date`` is the first day.
+# last day of their period; the tidy ``date`` is the first day. Frequencies not
+# listed here, such as fortnightly (code 24), keep the bank's date.
 _PERIOD_MONTHS = {"M": 1, "Q": 3, "S": 6, "H": 6, "A": 12, "Y": 12}
+
+# The ``SCALA`` code for "Information not determinable": the one positive code
+# that is not a power of ten.
+_UNKNOWN_SCALE = "99"
+
+# How many codes a message names: a legend can list two thousand.
+_MAX_NAMED = 10
 
 # Each table's data, structure and domain columns, in file order (the header
 # names differ between English and Italian, so they are set by position).
@@ -189,10 +201,15 @@ class Export:
             dates before a series starts or after it ends, are left out.
 
         Raises:
-            ValueError: If a table is not a time-series table.
-        """  # ruff: ignore[extraneous-docstring-exception] - raised by _table_frame
+            ValueError: If a table is not a time-series table, or the legend
+                lists every code of ``series`` as something else. A code of
+                that kind next to others is left out with a logged warning.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by the helpers
+        legend = self.legend_frame()
         wanted = set(series) if series is not None else None
-        descriptions = _descriptions(self.legend_frame(), self.structure_frame())
+        if wanted is not None:
+            _check_time_series(self.object_id, legend, wanted)
+        descriptions = _descriptions(legend, self.structure_frame())
         units = _units(self.structure_frame(), self.domain_frame())
         frequencies = _frequencies(self.structure_frame())
         frames = [
@@ -321,9 +338,11 @@ def _units(structure: pd.DataFrame, domains: pd.DataFrame) -> dict[str, str]:
     This function maps series codes to their unit, with the scale when it is a multiplier.
 
     The unit is the description of the series' ``UNMIS`` code ("Euros",
-    "Percentage of gdp"). A positive ``SCALA`` code is a power of ten whose
-    description names it ("Millions"), and is added: "Euros (Millions)". A
-    negative one gives the number of decimals and is left out.
+    "Percentage of gdp"), or of its ``UNIT_MEASURE`` code in the tables that
+    name the unit there (``SHI0100``: "EURO"). A positive ``SCALA`` code is a
+    power of ten whose description names it ("Millions"), and is added as the
+    bank gives it: "Euros (Millions)". A negative one gives the number of
+    decimals, and 99 says that the scale is not known; both are left out.
 
     Args:
         structure: The structure frame.
@@ -348,7 +367,14 @@ def _units(structure: pd.DataFrame, domains: pd.DataFrame) -> dict[str, str]:
         label = names.get((str(domain), str(value)), str(value))
         if variable == "UNMIS":
             units[str(code)] = label
-        elif variable == "SCALA" and str(value).isdigit() and int(value) > 0:
+        elif variable == "UNIT_MEASURE":
+            units.setdefault(str(code), label)
+        elif (
+            variable == "SCALA"
+            and str(value).isdigit()
+            and int(value) > 0
+            and value != _UNKNOWN_SCALE
+        ):
             scales[str(code)] = label
     return {
         code: f"{unit} ({scales[code]})" if code in scales else unit
@@ -397,7 +423,7 @@ def _period_start(dates: pd.Series, frequency: str) -> pd.Series:
     This function turns period-end dates into the first day of their period.
 
     Only month ends of a frequency in :data:`_PERIOD_MONTHS` move; other
-    dates (daily and weekly series) are kept as they are.
+    dates (daily, weekly and fortnightly series) are kept as they are.
 
     Args:
         dates: The observation dates.
@@ -415,6 +441,60 @@ def _period_start(dates: pd.Series, frequency: str) -> pd.Series:
     return start.where(month_end, dates)
 
 
+def _is_time_series(columns: pd.Index) -> bool:
+    """
+    This function tells a time-series table from a table of dimensions and values.
+
+    Both may start with ``DATA_OSS``. In a time-series table every other column
+    is named by a series code, which has dots; the names of dimensions and
+    values (``ENTE_SEGN``, ``VALORE``) have none. This is read off the files, all
+    693 tables of eight publications, not taken from the manual. The legend
+    cannot decide, as it leaves out some series (46 in ``MFN``).
+
+    Args:
+        columns: The table's column names.
+
+    Returns:
+        Whether the table holds time series.
+    """
+    names = [str(name) for name in columns]
+    return names[:1] == [DATE_COLUMN] and all("." in name for name in names[1:])
+
+
+def _check_time_series(object_id: str, legend: pd.DataFrame, wanted: set[str]) -> None:
+    """
+    This function reports codes that the legend lists, but not as time series.
+
+    No column has the name of such a code, so it adds no rows, as if the bank
+    had no data for it. Next to other codes it is named in a warning and the
+    rows of the others are kept, as :meth:`bancaditalia.BdIClient.list_series`
+    returns both kinds.
+
+    Args:
+        object_id: The table or publication code, for the message.
+        legend: The legend frame.
+        wanted: The series codes asked for.
+
+    Raises:
+        ValueError: If every code is a table of dimensions, a key family or a
+            publication.
+    """
+    kinds = dict(zip(legend["code"], legend["object_type"], strict=True))
+    others = sorted(c for c in wanted if c in kinds and "." not in c)
+    if not others:
+        return
+    names = ", ".join(f"{code} ({kinds[code]})" for code in others[:_MAX_NAMED])
+    if len(others) > _MAX_NAMED:
+        names += f" and {len(others) - _MAX_NAMED} more"
+    msg = (
+        f"{object_id} does not list these codes as time series: {names}; read "
+        "tables that are not time series with read_tables()."
+    )
+    if len(others) == len(wanted):
+        raise ValueError(msg)
+    _log.warning("%s", msg)
+
+
 def _other_tables(data: dict[str, str]) -> list[str]:
     """
     This function lists the tables that are not time-series tables.
@@ -423,15 +503,13 @@ def _other_tables(data: dict[str, str]) -> list[str]:
         data: The data CSV of each table, keyed by table code.
 
     Returns:
-        The codes of the tables whose first column is not ``DATA_OSS``.
+        The codes of the tables that :func:`_is_time_series` does not accept.
     """
     heads = {
         table: pd.read_csv(io.StringIO(text), sep=";", dtype=str, nrows=0).columns
         for table, text in data.items()
     }
-    return [
-        table for table, head in heads.items() if head.empty or head[0] != DATE_COLUMN
-    ]
+    return [table for table, head in heads.items() if not _is_time_series(head)]
 
 
 def _table_frame(  # ruff: ignore[too-many-parameters] - keyword-only lookups
@@ -461,14 +539,14 @@ def _table_frame(  # ruff: ignore[too-many-parameters] - keyword-only lookups
         The table's rows, not yet in wrapkit's tidy order.
 
     Raises:
-        ValueError: If the table's first column is not ``DATA_OSS``, or a
-            date or value cannot be read.
+        ValueError: If the table is not a time-series table, or a date or
+            value cannot be read.
     """
     wide = pd.read_csv(io.StringIO(text), sep=";", dtype=str, keep_default_na=False)
-    if wide.columns.empty or wide.columns[0] != DATE_COLUMN:
+    if not _is_time_series(wide.columns):
         msg = (
-            f"Table {table} is not a time-series table (its first column is "
-            f"not {DATE_COLUMN}); read it with read_tables()."
+            f"Table {table} is not a time-series table ({DATE_COLUMN} and one "
+            "column per series code); read it with read_tables()."
         )
         raise ValueError(msg)
     long = wide.melt(id_vars=DATE_COLUMN, var_name="series_code", value_name="raw")

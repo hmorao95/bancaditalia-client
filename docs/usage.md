@@ -42,7 +42,9 @@ What the options mean:
 - `start` and `end` trim the result: `start="2020"`, `end="2024-Q2"`,
   `end="2024-06-15"`. A period (year, quarter, month) covers all of it, so
   `end="2024"` keeps all of 2024; a full date is inclusive. The service always
-  sends a table's full history; the bounds are applied afterwards.
+  sends a table's full history; the bounds are applied afterwards. A `start` after
+  the `end` is an error, and so is a number with decimals: 2025.1 and 2025.10 are
+  the same number, so give a month as text.
 - `lang` selects the language of descriptions and metadata, `"en"` (default) or
   `"it"`. Italian exports write decimals with a comma; the client reads both.
 - `PUBLICATIONS` holds the publication codes the user manual lists, with their
@@ -68,12 +70,23 @@ and date:
 
 | Column | Content |
 |---|---|
-| `date` | `datetime64[ns]`: the first day of the month, quarter, half-year or year (the service dates periods by their last day); the day for daily series |
+| `date` | `datetime64[ns]`: the first day of the month, quarter, half-year or year (the service dates periods by their last day); the day for daily series; for other frequencies the bank's own date, see below |
 | `table` | The table code (string) |
 | `series_code` | The Banca d'Italia series code (string), for example `MFN_BMK.M.020.922.0.EUR.210` |
 | `description` | The series' description from the legend (string, in the client's language) |
 | `value` | `float64` |
-| `unit` | The series' unit, with the scale when it is a multiplier (for example `Euros (Millions)`, `Percentage of gdp`, `Pure numbers`) |
+| `unit` | The series' unit, with the scale when it is a multiplier (for example `Euros (Millions)`, `Percentage of gdp`, `Pure numbers`); for `IBF`, see below |
+
+Fortnightly series keep the bank's date, the last day of the period: the 15th or
+the last day of the month. This concerns the Treasury bill auctions (`BOT0100`)
+and table `TAME0130`. They do not match monthly series, dated the 1st, on `date`:
+compare months instead (`frame["date"].dt.to_period("M")`).
+
+`unit` repeats the bank's own metadata, scale included. For the survey on
+household income and wealth (`IBF`) they give the scale `Ten` for every series
+(`Euros (Ten)`, `Pure numbers (Ten)`), which does not fit the values: times ten,
+the Gini index would exceed 100, and the mean household income of 2022 would
+exceed 350,000 euros. Use those values as they are.
 
 The export pads every series of a table to the same dates and leaves a cell
 empty where a series has no value (before it starts, after it ends); those
@@ -82,12 +95,19 @@ rows are left out. Rows are sorted by `table`, `series_code`, then `date`.
 returns a `polars.DataFrame` (install the `polars` extra:
 `pip install "bancaditalia-client[polars]"`).
 
-A table that is not a time-series table (its data file does not start with
-the `DATA_OSS` date column) raises a `ValueError` in `get_observations()`;
-read it with `read_tables()`, which returns every data file as it is, cells as
-text. `get_publication()` leaves such tables out and logs a warning with their
-codes (`BAM` has two, `OPM0100` and `TUFF0100`); it raises only when the
-publication has no time-series table.
+A table that is not a time-series table (its data file is not the `DATA_OSS`
+date column followed by one column per series code) raises a `ValueError` in
+`get_observations()`; read it with `read_tables()`, which returns every data file
+as it is, cells as text. `get_publication()` leaves such tables out and logs a
+warning with their codes (`BAM` has two, `OPM0100` and `TUFF0100`). It raises when
+the publication has no time-series table, as `STASDP`, `STACORIS` and `EXSTA` did
+on 25 December 2026; use `read_tables("STASDP", object_type="PUBLICATION")`.
+
+`list_series()` also lists codes that are not time series: the publication, its
+key families and the tables of dimensions (`Multidimensional Cube`). In `series`
+they have no rows: a logged warning names them, and a `ValueError` is raised when
+no other code is asked for. A code that is not in the legend at all matches
+nothing and gives no rows.
 
 ## Incremental updates
 

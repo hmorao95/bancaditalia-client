@@ -56,6 +56,8 @@ def test_period_start_by_frequency():
     assert _period_start(ends, "S").iloc[1] == pd.Timestamp("2026-01-01")
     daily = pd.Series(pd.to_datetime(["2026-03-17"]))
     assert _period_start(daily, "D").iloc[0] == pd.Timestamp("2026-03-17")
+    # Fortnightly series (code 24) keep the bank's date, the period's last day.
+    assert _period_start(ends, "24").equals(ends)
     # A date that is not a month end is kept, whatever the frequency.
     assert _period_start(daily, "M").iloc[0] == pd.Timestamp("2026-03-17")
 
@@ -107,3 +109,63 @@ def test_units_and_descriptions_from_structure_alone():
     # No domain file: the codes stand in for their descriptions.
     assert frame["unit"].item() == "EUR (3)"
     assert frame["date"].item() == pd.Timestamp("2025-01-01")
+
+
+def _with_attributes(*attributes: tuple[str, str, str]) -> bytes:
+    """This function builds a made-up table whose one series has these attributes (variable, domain, value)."""
+    rows = "".join(
+        f'"S.Q.1";"{variable}";"";"AT";"{domain}";"{value}"\n'
+        for variable, domain, value in attributes
+    )
+    return make_zip(
+        {
+            "T1_DATA.csv": '"DATA_OSS";"S.Q.1"\n"2026/06/30";"2.5"\n',
+            "T1_STRUCTURE.csv": (
+                '"Cube";"Variable";"Description";"Type";"Domain";"Domain values"\n'
+                + rows
+            ),
+            "T1_DOMAIN.csv": (
+                '"Domain";"Element";"Description"\n'
+                '"UNMIS";"EUR";"Euros"\n'
+                '"UNMIS";"0";"NOT GIVEN"\n'
+                '"CL_UNIT";"EUR";"EURO"\n'
+                '"SCALA";"-2";"Hundredths"\n'
+                '"SCALA";"0";"Unit"\n'
+                '"SCALA";"1";"Ten"\n'
+                '"SCALA";"6";"Millions"\n'
+                '"SCALA";"99";"Information not determinable"\n'
+            ),
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("attributes", "unit"),
+    [
+        # Some tables name the unit in UNIT_MEASURE, which has its own code list.
+        (
+            [("SCALA", "SCALA", "6"), ("UNIT_MEASURE", "CL_UNIT", "EUR")],
+            "EURO (Millions)",
+        ),
+        ([("UNIT_MEASURE", "CL_UNIT", "EUR")], "EURO"),
+        # UNMIS comes first, in whatever order the file has them.
+        ([("UNMIS", "UNMIS", "EUR"), ("UNIT_MEASURE", "CL_UNIT", "EUR")], "Euros"),
+        ([("UNIT_MEASURE", "CL_UNIT", "EUR"), ("UNMIS", "UNMIS", "EUR")], "Euros"),
+        # 99 says that the scale is not known; every other positive code is a multiplier.
+        ([("UNMIS", "UNMIS", "0"), ("SCALA", "SCALA", "99")], "NOT GIVEN"),
+        ([("UNMIS", "UNMIS", "EUR"), ("SCALA", "SCALA", "1")], "Euros (Ten)"),
+        ([("UNMIS", "UNMIS", "EUR"), ("SCALA", "SCALA", "0")], "Euros"),
+        ([("UNMIS", "UNMIS", "EUR"), ("SCALA", "SCALA", "-2")], "Euros"),
+    ],
+)
+def test_unit_of_a_series(attributes, unit):
+    """This function checks which attributes give the unit, and which scales are added to it."""
+    frame = Export.from_zip(_with_attributes(*attributes), "T1").observations()
+    assert frame["unit"].tolist() == [unit]
+    assert frame["value"].tolist() == [2.5]
+
+
+def test_no_unit_without_a_unit_attribute():
+    """This function checks that a scale alone gives no unit."""
+    raw = _with_attributes(("SCALA", "SCALA", "6"))
+    assert Export.from_zip(raw, "T1").observations()["unit"].isna().all()

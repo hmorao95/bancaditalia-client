@@ -72,6 +72,27 @@ def test_update_csv_refuses_other_columns(client, tmp_path):
     assert path.read_bytes() == written
 
 
+@responses.activate
+@pytest.mark.parametrize(
+    "stored_unit", ["", "Pure numbers (Information not determinable)"]
+)
+def test_update_csv_corrects_stored_units(client, tmp_path, stored_unit):
+    """This function checks that a file with missing or wrong units gets them in place: no second row, no other change."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    path = tmp_path / "yields.csv"
+    client.update_csv(path, BMK)
+    right = path.read_bytes()
+    path.write_bytes(right.replace(b",Pure numbers\n", f",{stored_unit}\n".encode()))
+    assert path.read_bytes() != right
+
+    changed = client.update_csv(path)
+
+    assert path.read_bytes() == right
+    # The unit is one of the compared columns, so these rows are returned.
+    assert len(changed) == 110
+    assert client.update_csv(path).empty
+
+
 def test_update_csv_needs_tables_on_first_run(client, tmp_path):
     """This function checks that without a file, the tables must be named."""
     with pytest.raises(ValueError, match="Provide table codes"):

@@ -44,7 +44,7 @@ Layout:
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
 from PyPI (`wrapkit>=0.11,<0.12` in `pyproject.toml`): the client base class
-(`wrapkit.client.BaseClient`), the package logger and CLI logging, the CLI runner (`wrapkit.cli.run`) and `as_text`, retries, the
+(`wrapkit.client.BaseClient`), the package logger and CLI logging, the CLI runner (`wrapkit.cli.run`) and `set_parse_fns` (bounds as typed), retries, the
 throttle and the User-Agent, the tidy shape's column order/dtypes/sort, period
 bounds (`period_start`/`period_end`), polars conversion, the incremental
 helpers (`read_existing`, and `update_frame` for `update_csv`) and every frame write
@@ -237,18 +237,35 @@ apart, plus the documentation pages and the live smoke runs.
   archive (or `{CODE}_DATA.csv`) names, else of the asked code.
 - Not every table is a time series: in the `BAM` publication (23 December
   2026, 48 tables) `TUFF0100` starts with `DATA_PROV` and `OPM0100` with
-  `DATA_REGOLAM`. `get_publication` leaves such tables out with a warning;
-  `get_observations`, where the user names the table, raises `ValueError`;
-  `read_tables()` returns them as text.
+  `DATA_REGOLAM`. Others list their columns alphabetically and so start with
+  `DATA_OSS` too, followed by dimensions and values (`ENTE_SEGN`, `FENEC`,
+  `VALORE`), with dates written `2020-12-31`: 34 of the 43 tables of `STASDP`, 26
+  of 96 in `STACORIS` and 283 of 401 in `EXSTA` (25 December 2026; these three
+  publications have no time-series table). Only the columns of a time-series
+  table all have a dot in their name (`_is_time_series`). This is true of all 693
+  tables of the eight publications looked at, but is read off the files, not taken
+  from the manual; `STABOL`, `STAMEN`, `STAFINRA`, `STAATER`, `CFI`, `FPR`, `FPE`,
+  `SDDS` and most of `FPI` were not looked at. `get_publication` leaves the other
+  tables out with a warning; `get_observations`, where the user names the table,
+  raises `ValueError`; `read_tables()` returns them as text.
+- The legend lists such a table as `Multidimensional Cube`, with a code without
+  dots (`TUFF0100`, `TSP00224_1700818`). `series` with only such codes raises
+  `ValueError` (`_check_time_series`): they name no column, and an empty frame
+  would look like missing data. Next to other codes they are named in a warning,
+  because `list_series()` returns both kinds.
 
 ### CSV format
 
 - UTF-8 without BOM, LF line ends, `;` separator, every field quoted.
 - Data: `"DATA_OSS";"<series code>";...`, one row per date, **newest first**,
   dates `YYYY/MM/DD` at the **last day of the period** (monthly `2026/10/31`,
-  annual `2025/12/31`). Every series of a table is padded to the same dates
-  with empty strings (`""`) before it starts and after it ends; the tidy frame
-  leaves those out. History can be long (`TCCE0325` debt back to 1861).
+  annual `2025/12/31`; fortnightly, `FREQ` code `24`, on the 15th and the last
+  day of the month, in `BOT0100` and `TAME0130`). `_period_start` moves months,
+  quarters, half-years and years to their first day and keeps every other date:
+  moving the fortnightly ones would add a second set of rows to stored files.
+  Every series of a table is padded to the same dates with empty strings (`""`)
+  before it starts and after it ends; the tidy frame leaves those out. History
+  can be long (`TCCE0325` debt back to 1861).
 - English exports use a decimal point (`3.73177`), Italian ones a decimal
   comma (`3,73177`). No thousands separators were seen (`3211587.2`), but only
   small Italian values were checked.
@@ -266,7 +283,10 @@ apart, plus the documentation pages and the live smoke runs.
   (classification variable), `AT` (attribute), `MS` (measure). Useful
   variables: `FREQ` (`FREQUENZA`: `M`, `A`, ...), `UNMIS` (unit; an `AT` in
   `BMK0100`, absent as an `AT` but present as a key `VC` in some `FPI`
-  series), `SCALA` (`-2` = two decimals, `6` = millions), `DESCRIPTION`
+  series), `UNIT_MEASURE` (unit, domain `CL_UNIT`, instead of `UNMIS` in
+  `SHI0100`; no series of the publications looked at has both), `SCALA` (`-2` =
+  two decimals, `6` = millions, `99` = not known, in one series of `BMON0100`;
+  `1` = ten in all of `IBF`, where it does not fit the values), `DESCRIPTION`
   (upper-case title). Ends with a blank row and a type legend.
 - Domain: `Domain;Element;Description`; some descriptions stay Italian in
   English exports ("NORMALE").

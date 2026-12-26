@@ -32,10 +32,12 @@ series code
 
 DATA_OSS
   The observation-date column of a time-series table (`YYYY/MM/DD`, the last
-  day of the period). The client's tidy `date` is the period's first day.
+  day of the period). The client's tidy `date` is the first day of a month,
+  quarter, half-year or year; other dates (daily, weekly and fortnightly series)
+  are kept.
 
 UNMIS and SCALA
-  The unit and scale variables of a series' structure. The tidy `unit` is the
-  unit's description, followed by the scale when it is a multiplier:
-  "Euros (Millions)".
+  The unit and scale variables of a series' structure; some tables name the
+  unit in `UNIT_MEASURE` instead. The tidy `unit` is the unit's description,
+  followed by the scale when it is a multiplier: "Euros (Millions)".
 ```
