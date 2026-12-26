@@ -16,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dates and codes were right. **Files with this table have an empty `unit` in its
   rows, in every version so far.** `update_csv()` fills it in, in place: the
   number of rows and the values stay as they are, and these rows are returned once
-  as revised, because `unit` is one of the compared columns. Fetch other files
-  again.
+  as revised, because `unit` is one of the compared columns. Rows for dates that
+  the bank no longer sends keep an empty unit, and `new_observations()` does not
+  correct stored rows. Fetch files made in another way again.
 - `get_publication("STASDP", series="TSP00224_1700818")` returned an empty frame,
   as if the bank had no data, although `list_series()` shows the code and its table
   has values. The code belongs to a table of dimensions and values, not to a time
@@ -51,6 +52,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table `BMON0100` (final day of the reserve base maintenance period), whose unit is
   now `INFORMAZIONE NON PREVISTA`, the bank's own words. The next `update_csv()`
   corrects a stored file in the same way.
+
+### Documentation
+
+- The README, the usage guide and `get_observations()` say how fortnightly series
+  are dated: by the last day of the period (the 15th or the last day of the
+  month), as the bank does, not by the first day as months, quarters and years
+  are. This concerns `BOT0100` and `TAME0130`. The dates have not changed.
+- The README says that the scale `Ten` of the survey on household income and wealth
+  (`IBF`) is the bank's and does not fit the values: do not multiply them by ten.
 
 ## [0.3.0] - 2026-12-24
 

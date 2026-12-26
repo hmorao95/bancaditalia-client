@@ -56,6 +56,8 @@ def test_period_start_by_frequency():
     assert _period_start(ends, "S").iloc[1] == pd.Timestamp("2026-01-01")
     daily = pd.Series(pd.to_datetime(["2026-03-17"]))
     assert _period_start(daily, "D").iloc[0] == pd.Timestamp("2026-03-17")
+    # Fortnightly series (code 24) keep the bank's date, the period's last day.
+    assert _period_start(ends, "24").equals(ends)
     # A date that is not a month end is kept, whatever the frequency.
     assert _period_start(daily, "M").iloc[0] == pd.Timestamp("2026-03-17")
 

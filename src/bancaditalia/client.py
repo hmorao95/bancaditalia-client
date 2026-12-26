@@ -549,12 +549,13 @@ class BdIClient(BaseClient):
 
         Returns:
             The tidy long shape: ``date`` (``datetime64[ns]``, the first day of
-            the period; the day for daily series), ``table``, ``series_code``,
-            ``description``, ``value`` (``float64``) and ``unit`` (the
-            series' unit, with the scale when it is a multiplier, as "Euros
-            (Millions)"), sorted by table, series code and date. Dates on which
-            a series has no value are left out. With ``wide=True``, one column
-            per series code.
+            the month, quarter, half-year or year; the day for daily series;
+            the bank's own date, the period's last day, for fortnightly ones),
+            ``table``, ``series_code``, ``description``, ``value``
+            (``float64``) and ``unit`` (the series' unit, with the scale when
+            it is a multiplier, as "Euros (Millions)"), sorted by table, series
+            code and date. Dates on which a series has no value are left out.
+            With ``wide=True``, one column per series code.
 
         Raises:
             NotFoundError: If the service refuses a table code.

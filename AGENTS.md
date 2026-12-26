@@ -255,9 +255,13 @@ apart, plus the documentation pages and the live smoke runs.
 - UTF-8 without BOM, LF line ends, `;` separator, every field quoted.
 - Data: `"DATA_OSS";"<series code>";...`, one row per date, **newest first**,
   dates `YYYY/MM/DD` at the **last day of the period** (monthly `2026/10/31`,
-  annual `2025/12/31`). Every series of a table is padded to the same dates
-  with empty strings (`""`) before it starts and after it ends; the tidy frame
-  leaves those out. History can be long (`TCCE0325` debt back to 1861).
+  annual `2025/12/31`; fortnightly, `FREQ` code `24`, on the 15th and the last
+  day of the month, in `BOT0100` and `TAME0130`). `_period_start` moves months,
+  quarters, half-years and years to their first day and keeps every other date:
+  moving the fortnightly ones would add a second set of rows to stored files.
+  Every series of a table is padded to the same dates with empty strings (`""`)
+  before it starts and after it ends; the tidy frame leaves those out. History
+  can be long (`TCCE0325` debt back to 1861).
 - English exports use a decimal point (`3.73177`), Italian ones a decimal
   comma (`3,73177`). No thousands separators were seen (`3211587.2`), but only
   small Italian values were checked.

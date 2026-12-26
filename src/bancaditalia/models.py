@@ -45,7 +45,8 @@ _ALL_DATA = re.compile(r"^(?P<table>.+)_DATA\.csv$", re.IGNORECASE)
 _METADATA_KINDS = ("LEGEND", "STRUCTURE", "DOMAIN")
 
 # Months in one period of each frequency code. Observations are dated by the
-# last day of their period; the tidy ``date`` is the first day.
+# last day of their period; the tidy ``date`` is the first day. Frequencies not
+# listed here, such as fortnightly (code 24), keep the bank's date.
 _PERIOD_MONTHS = {"M": 1, "Q": 3, "S": 6, "H": 6, "A": 12, "Y": 12}
 
 # The ``SCALA`` code for "Information not determinable": the one positive code
@@ -414,7 +415,7 @@ def _period_start(dates: pd.Series, frequency: str) -> pd.Series:
     This function turns period-end dates into the first day of their period.
 
     Only month ends of a frequency in :data:`_PERIOD_MONTHS` move; other
-    dates (daily and weekly series) are kept as they are.
+    dates (daily, weekly and fortnightly series) are kept as they are.
 
     Args:
         dates: The observation dates.

@@ -135,12 +135,17 @@ and date:
 
 | Column | Content |
 |---|---|
-| `date` | `datetime64[ns]`: the first day of the month, quarter, half-year or year (the service dates periods by their last day); the day for daily series |
+| `date` | `datetime64[ns]`: the first day of the month, quarter, half-year or year (the service dates periods by their last day); the day for daily series; for other frequencies the bank's own date, see below |
 | `table` | The table code (string) |
 | `series_code` | The Banca d'Italia series code (string), for example `MFN_BMK.M.020.922.0.EUR.210` |
 | `description` | The series' description from the legend (string, in the client's language) |
 | `value` | `float64` |
 | `unit` | The series' unit, with the scale when it is a multiplier (for example `Euros (Millions)`, `Percentage of gdp`, `Pure numbers`) |
+
+Fortnightly series keep the bank's date, the last day of the period: the 15th or
+the last day of the month. This concerns the Treasury bill auctions (`BOT0100`)
+and table `TAME0130`. They do not match monthly series, dated the 1st, on `date`:
+compare months instead (`frame["date"].dt.to_period("M")`).
 
 `unit` repeats the bank's own metadata, scale included. For the survey on
 household income and wealth (`IBF`) they give the scale `Ten` for every series
