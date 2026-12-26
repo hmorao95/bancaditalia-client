@@ -955,7 +955,7 @@ def _bounds(
         if isinstance(given, float):
             msg = (
                 f"{name}={given} is a number with decimals, in which month 10 "
-                "looks like month 1; give the bound as text, such as '2025-10'."
+                "looks like month 1; give it as text, such as '2025' or '2025-10'."
             )
             raise ValueError(msg)  # ruff: ignore[type-check-without-type-error] - an invalid argument is a ValueError here
     low = period_start(str(start)) if start is not None else None

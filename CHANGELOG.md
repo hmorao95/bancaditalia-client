@@ -51,12 +51,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   series, and failed with `a date or value could not be read`; they now raise the
   documented `not a time-series table`, which names `read_tables()`. In a
   publication that also has time series, such a table is left out with the usual
-  warning instead of stopping the whole call. No file that holds rows is affected.
+  warning instead of stopping the whole call. In the eight publications looked at,
+  no file that holds rows is affected.
 - The scale `Information not determinable` is no longer added to a unit as if it
   were a multiplier. This concerns one series, `BAM_BMON.M.ROB02.770.939.777` in
   table `BMON0100` (final day of the reserve base maintenance period), whose unit is
-  now `INFORMAZIONE NON PREVISTA`, the bank's own words. The next `update_csv()`
-  corrects a stored file in the same way.
+  now `INFORMAZIONE NON PREVISTA`, the bank's own words. **Files with this table
+  have `(Information not determinable)` after it**; the next `update_csv()` corrects
+  them in the same way. The values were right.
 
 ### Documentation
 
