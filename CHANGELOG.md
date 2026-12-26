@@ -18,6 +18,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number of rows and the values stay as they are, and these rows are returned once
   as revised, because `unit` is one of the compared columns. Fetch other files
   again.
+- `get_publication("STASDP", series="TSP00224_1700818")` returned an empty frame,
+  as if the bank had no data, although `list_series()` shows the code and its table
+  has values. The code belongs to a table of dimensions and values, not to a time
+  series. Such codes now raise `ValueError`, which points to `read_tables()`, in
+  `get_publication()`, `get_observations()`, the file writers and the command
+  line. A code that the bank does not list still gives no rows.
+- Tables of dimensions and values that start with the date column, as time series
+  do, are recognised. Payment system statistics (`STASDP`), credit conditions by
+  sector (`STACORIS`) and the tables no longer updated (`EXSTA`) hold no time
+  series, and failed with `a date or value could not be read`; they now raise the
+  documented `not a time-series table`, which names `read_tables()`. In a
+  publication that also has time series, such a table is left out with the usual
+  warning instead of stopping the whole call. No file that holds rows is affected.
 - The scale `Information not determinable` is no longer added to a unit as if it
   were a multiplier. This concerns one series, `BAM_BMON.M.ROB02.770.939.777` in
   table `BMON0100` (final day of the reserve base maintenance period), whose unit is

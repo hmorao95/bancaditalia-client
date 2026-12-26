@@ -87,12 +87,17 @@ rows are left out. Rows are sorted by `table`, `series_code`, then `date`.
 returns a `polars.DataFrame` (install the `polars` extra:
 `pip install "bancaditalia-client[polars]"`).
 
-A table that is not a time-series table (its data file does not start with
-the `DATA_OSS` date column) raises a `ValueError` in `get_observations()`;
-read it with `read_tables()`, which returns every data file as it is, cells as
-text. `get_publication()` leaves such tables out and logs a warning with their
-codes (`BAM` has two, `OPM0100` and `TUFF0100`); it raises only when the
-publication has no time-series table.
+A table that is not a time-series table (its data file is not the `DATA_OSS`
+date column followed by one column per series code) raises a `ValueError` in
+`get_observations()`; read it with `read_tables()`, which returns every data file
+as it is, cells as text. `get_publication()` leaves such tables out and logs a
+warning with their codes (`BAM` has two, `OPM0100` and `TUFF0100`). It raises when
+the publication has no time-series table, as `STASDP`, `STACORIS` and `EXSTA` did
+on 25 December 2026; use `read_tables("STASDP", object_type="PUBLICATION")`.
+
+`list_series()` also lists the tables that are not time series (`Multidimensional
+Cube`). Such a code in `series` raises a `ValueError` too. A code that is not in
+the legend at all matches nothing and gives no rows.
 
 ## Incremental updates
 

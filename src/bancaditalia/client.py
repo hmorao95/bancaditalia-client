@@ -558,8 +558,9 @@ class BdIClient(BaseClient):
 
         Raises:
             NotFoundError: If the service refuses a table code.
-            ValueError: If a table is not a time-series table, or a bound
-                cannot be parsed.
+            ValueError: If a table is not a time-series table, if ``series``
+                holds a code that the table lists as something else, or if a
+                bound cannot be parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         wanted = _normalise_codes(tables, "table")
         keep = _normalise_codes(series, "series") if series is not None else None
@@ -615,7 +616,8 @@ class BdIClient(BaseClient):
         One ``ALL`` request for the whole publication (see
         :data:`PUBLICATIONS`). A series that appears in several of its tables
         appears once per table. Tables that are not time series (``BAM`` has
-        two) are left out, and a logged warning names them; read them with
+        two, and all tables of ``STASDP``, ``STACORIS`` and ``EXSTA`` are of that
+        kind) are left out, and a logged warning names them; read them with
         :meth:`read_tables`.
 
         Args:
@@ -632,8 +634,9 @@ class BdIClient(BaseClient):
 
         Raises:
             NotFoundError: If the service refuses the publication code.
-            ValueError: If none of the tables is a time-series table, or a
-                bound cannot be parsed.
+            ValueError: If none of the tables is a time-series table, if
+                ``series`` holds a code that the publication lists as something
+                else, or if a bound cannot be parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         keep = _normalise_codes(series, "series") if series is not None else None
         bounds = _bounds(start, end)

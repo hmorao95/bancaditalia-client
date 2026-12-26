@@ -237,9 +237,18 @@ apart, plus the documentation pages and the live smoke runs.
   archive (or `{CODE}_DATA.csv`) names, else of the asked code.
 - Not every table is a time series: in the `BAM` publication (23 December
   2026, 48 tables) `TUFF0100` starts with `DATA_PROV` and `OPM0100` with
-  `DATA_REGOLAM`. `get_publication` leaves such tables out with a warning;
-  `get_observations`, where the user names the table, raises `ValueError`;
-  `read_tables()` returns them as text.
+  `DATA_REGOLAM`. Others list their columns alphabetically and so start with
+  `DATA_OSS` too, followed by dimensions and values (`ENTE_SEGN`, `FENEC`,
+  `VALORE`), with dates written `2020-12-31`: 34 of the 43 tables of `STASDP`, 26
+  of 96 in `STACORIS` and 283 of 401 in `EXSTA` (25 December 2026; these three
+  publications have no time-series table). Only the columns of a time-series
+  table all have a dot in their name (`_is_time_series`). `get_publication`
+  leaves the other tables out with a warning; `get_observations`, where the user
+  names the table, raises `ValueError`; `read_tables()` returns them as text.
+- The legend lists such a table as `Multidimensional Cube`, with a code without
+  dots (`TUFF0100`, `TSP00224_1700818`). `series` with such a code raises
+  `ValueError` (`_check_time_series`): it names no column, and an empty frame
+  would look like missing data.
 
 ### CSV format
 
