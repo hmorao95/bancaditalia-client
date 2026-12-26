@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Fixed
 
 - `unit` is filled in for table `SHI0100` (securities holdings by sector), also
@@ -186,7 +188,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Network-free test suite on trimmed recorded answers, one opt-in live smoke
   test, Sphinx docs, CI, docs and release-triggered publish workflows.
 
-[Unreleased]: https://github.com/hmorao95/bancaditalia-client/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/hmorao95/bancaditalia-client/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/hmorao95/bancaditalia-client/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hmorao95/bancaditalia-client/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hmorao95/bancaditalia-client/compare/0cba0b7ed56c...v0.2.0
 [0.1.0]: https://github.com/hmorao95/bancaditalia-client/tree/0cba0b7ed56c
