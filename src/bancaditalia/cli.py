@@ -37,8 +37,8 @@ from typing import TYPE_CHECKING, Any  # For type-checking imports and loose Fir
 
 import requests  # For the network errors printed as one line
 from wrapkit.cli import (
-    as_text,  # For bounds Fire parsed as numbers
     run,  # For running Fire with one-line errors
+    set_parse_fns,  # For reading the bounds as typed
 )
 from wrapkit.log import (
     configure_logging,  # For the CLI's console and file handlers
@@ -104,6 +104,24 @@ def _series(value: Any) -> list[str] | None:
     if isinstance(value, (tuple, list)):
         return [str(v) for v in value]
     return [c for c in str(value).split(",") if c.strip()]
+
+
+def _bound(text: str) -> str | None:
+    """
+    This function reads the ``--start`` and ``--end`` flags as typed.
+
+    Fire on its own reads the month ``2025.10`` as the number 2025.1, which
+    is January. Quotes around the text and the word ``None`` keep the meaning
+    Fire gives them.
+
+    Args:
+        text: What was typed.
+
+    Returns:
+        The bound, or ``None`` for no bound.
+    """
+    bare = text.strip("\"'")
+    return None if bare == "None" else bare
 
 
 def _csv(frame: pd.DataFrame) -> str:
@@ -255,8 +273,8 @@ class BdICLI:
             frame = client.get_observations(
                 _codes(tables),
                 series=_series(series),
-                start=as_text(start),
-                end=as_text(end),
+                start=start,
+                end=end,
                 wide=wide,
             )
         return _csv(frame)
@@ -286,8 +304,8 @@ class BdICLI:
             frame = client.get_publication(
                 str(code),
                 series=_series(series),
-                start=as_text(start),
-                end=as_text(end),
+                start=start,
+                end=end,
                 wide=wide,
             )
         return _csv(frame)
@@ -320,8 +338,8 @@ class BdICLI:
                 output,
                 _codes(tables),
                 series=_series(series),
-                start=as_text(start),
-                end=as_text(end),
+                start=start,
+                end=end,
                 wide=wide,
             )
         return f"Wrote {rows} rows to {output}"
@@ -354,8 +372,8 @@ class BdICLI:
                 output,
                 _codes(tables),
                 series=_series(series),
-                start=as_text(start),
-                end=as_text(end),
+                start=start,
+                end=end,
                 wide=wide,
             )
         return f"Wrote {rows} rows to {output}"
@@ -388,8 +406,8 @@ class BdICLI:
                 output,
                 _codes(tables),
                 series=_series(series),
-                start=as_text(start),
-                end=as_text(end),
+                start=start,
+                end=end,
                 wide=wide,
             )
         return f"Wrote {path}"
@@ -472,6 +490,8 @@ def main(argv: list[str] | None = None) -> Any:
             error (service failure, unknown code, firewall rejection, network
             failure, invalid arguments, an output path that cannot be written).
     """  # ruff: ignore[extraneous-docstring-exception] - raised by wrapkit's run
+    # Set here, not on import: it loads fire.
+    set_parse_fns(BdICLI, {"start": _bound, "end": _bound})
     return run(
         BdICLI,
         name="bancaditalia",

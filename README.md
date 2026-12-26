@@ -107,7 +107,9 @@ What the options mean:
 - `start` and `end` trim the result: `start="2020"`, `end="2024-Q2"`,
   `end="2024-06-15"`. A period (year, quarter, month) covers all of it, so
   `end="2024"` keeps all of 2024; a full date is inclusive. The service always
-  sends a table's full history; the bounds are applied afterwards.
+  sends a table's full history; the bounds are applied afterwards. A `start` after
+  the `end` is an error, and so is a number with decimals: 2025.1 and 2025.10 are
+  the same number, so give a month as text.
 - `lang` selects the language of descriptions and metadata, `"en"` (default) or
   `"it"`. Italian exports write decimals with a comma; the client reads both.
 - `PUBLICATIONS` holds the publication codes the user manual lists, with their

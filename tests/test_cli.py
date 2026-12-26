@@ -19,6 +19,7 @@ from tests.conftest import (
     BTP10,  # For the ten-year BTP series
     FPI,  # For the public-finance publication
     add_route,  # For registering a recorded answer
+    make_zip,  # For building an archive in memory
 )
 
 
@@ -62,6 +63,61 @@ def test_series_flag_parsing():
     assert _series(None) is None
     assert _series("A,B,") == ["A", "B"]
     assert _series(["A", "B"]) == ["A", "B"]
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("typed", "month"),
+    [
+        ("2025.1", "2025-01"),
+        ("2025.01", "2025-01"),
+        ("2025.10", "2025-10"),
+        ("2025-10", "2025-10"),
+        ("202510", "2025-10"),
+        ('"2025.10"', "2025-10"),
+        ("'2025.10'", "2025-10"),
+    ],
+)
+def test_month_is_read_as_typed(tmp_path, typed, month):
+    """This function checks that ``2025.10`` is October: read as a number, it would lose its last zero."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    add_route(
+        "PAY",
+        make_zip(
+            {"T1_DATA.csv": '"DATA_OSS";"S.M.1"\n"2025/10/31";"2"\n"2025/01/31";"1"\n'}
+        ),
+        object_type="PUBLICATION",
+    )
+    only = ["--series", BTP10, "--start", typed, "--end", typed]
+    text = main(["observations", BMK, *only])
+    assert [line[:7] for line in text.splitlines()[1:]] == [month]
+    # By position: the code, the series and the two bounds.
+    text = main(["publication", "PAY", "S.M.1", typed, typed])
+    assert [line[:7] for line in text.splitlines()[1:]] == [month]
+    path = tmp_path / "y.csv"
+    assert main(["to-csv", str(path), BMK, *only]) == f"Wrote 1 rows to {path}"
+    assert path.read_text("utf-8").splitlines()[1].startswith(month)
+
+
+@responses.activate
+def test_bound_none_means_no_bound():
+    """This function checks that ``--start None`` still means that there is no bound."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    text = main(["observations", BMK, "--series", BTP10, "--start", "None"])
+    assert len(text.splitlines()) == 23
+
+
+@responses.activate
+def test_start_after_end_exits_1(tmp_path, capsys):
+    """This function checks that exchanged bounds print one line, exit with status 1 and leave the file alone."""
+    path = tmp_path / "y.csv"
+    path.write_bytes(b"an earlier extract")
+    with pytest.raises(SystemExit) as info:
+        main(["to-csv", str(path), BMK, "--start", "2026", "--end", "2025"])
+    assert info.value.code == 1
+    assert capsys.readouterr().err.startswith("Error: start (2026) is after end (2025)")
+    assert path.read_bytes() == b"an earlier extract"
+    assert len(responses.calls) == 0
 
 
 @responses.activate

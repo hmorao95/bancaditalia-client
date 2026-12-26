@@ -199,6 +199,70 @@ def test_inclusive_full_date_end(client):
 
 
 @responses.activate
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2026-09", "2025-01"),
+        ("2026", "2025"),
+        ("2025-03", "2025-02"),
+        ("2025-Q2", "2025-Q1"),
+        ("2025-02-02", "2025-02-01"),
+        (2026, 2025),
+    ],
+)
+def test_start_after_end_keeps_the_file(client, tmp_path, start, end):
+    """This function checks that exchanged bounds raise before any request, and a file of that name stays as it was."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
+    message = rf"start \({start}\) is after end \({end}\)"
+    for write, name in (
+        (client.to_csv, "y.csv"),
+        (client.to_excel, "y.xlsx"),
+        (client.to_parquet, "y.parquet"),
+    ):
+        path = tmp_path / name
+        path.write_bytes(b"an earlier extract")
+        with pytest.raises(ValueError, match=message):
+            write(path, BMK, start=start, end=end)
+        assert path.read_bytes() == b"an earlier extract"
+    with pytest.raises(ValueError, match=message):
+        client.get_publication(FPI, start=start, end=end)
+    assert len(responses.calls) == 0
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("start", "end", "months"),
+    [
+        ("2025-03", "2025-03", 1),
+        ("2025-03-01", "2025-03-01", 1),
+        ("2025-03", "2025", 10),
+        ("2025", "2025-03", 3),
+        ("2025", "2025", 12),
+        ("2025-Q2", "2025-04", 1),
+        # After the last month the bank has: no error, and no rows.
+        ("2030", None, 0),
+    ],
+)
+def test_bounds_that_overlap_are_valid(client, start, end, months):
+    """This function checks that a start is compared with the end of the period that ``end`` names."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    frame = client.get_observations(BMK, series=BTP10, start=start, end=end)
+    assert len(frame) == months
+
+
+@responses.activate
+def test_a_number_with_decimals_is_not_a_bound(client):
+    """This function checks that 2025.10, the number 2025.1, is refused: it may be January or October."""
+    add_route(BMK, "bmk0100_all_en.zip")
+    add_route(FPI, "fpi_all_en.zip", object_type="PUBLICATION")
+    with pytest.raises(ValueError, match=r"start=2025\.1 is a number.*'2025-10'"):
+        client.get_observations(BMK, start=2025.10)
+    with pytest.raises(ValueError, match=r"end=2025\.1 is a number.*'2025-10'"):
+        client.get_publication(FPI, end=2025.10)
+
+
+@responses.activate
 def test_empty_selection(client):
     """This function checks that no matching series gives an empty tidy frame, and an empty wide one."""
     add_route(BMK, "bmk0100_all_en.zip")

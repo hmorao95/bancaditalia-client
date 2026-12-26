@@ -559,8 +559,8 @@ class BdIClient(BaseClient):
         Raises:
             NotFoundError: If the service refuses a table code.
             ValueError: If a table is not a time-series table, if ``series``
-                holds a code that the table lists as something else, or if a
-                bound cannot be parsed.
+                holds a code that the table lists as something else, if
+                ``start`` lies after ``end``, or if a bound cannot be parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         wanted = _normalise_codes(tables, "table")
         keep = _normalise_codes(series, "series") if series is not None else None
@@ -636,7 +636,8 @@ class BdIClient(BaseClient):
             NotFoundError: If the service refuses the publication code.
             ValueError: If none of the tables is a time-series table, if
                 ``series`` holds a code that the publication lists as something
-                else, or if a bound cannot be parsed.
+                else, if ``start`` lies after ``end``, or if a bound cannot be
+                parsed.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by download_bytes and the helpers
         keep = _normalise_codes(series, "series") if series is not None else None
         bounds = _bounds(start, end)
@@ -930,7 +931,10 @@ def _bounds(
     start: str | None, end: str | None
 ) -> tuple[pd.Timestamp | None, tuple[pd.Timestamp, bool] | None]:
     """
-    This function parses the ``start`` and ``end`` bounds.
+    This function parses the ``start`` and ``end`` bounds, and refuses a start after the end.
+
+    Exchanged bounds would leave no rows, and a file writer would put that in
+    the place of an earlier file.
 
     Args:
         start: Lower bound text, or ``None``.
@@ -940,13 +944,27 @@ def _bounds(
         The first instant of ``start``, and the upper bound with whether it is
         inclusive: a period (year, quarter, month) ends at the exclusive start
         of the next one; a full date is inclusive.
+
+    Raises:
+        ValueError: If ``start`` lies after the period that ``end`` names, or a
+            bound is a number with decimals or cannot be parsed.
     """
+    for name, given in (("start", start), ("end", end)):
+        if isinstance(given, float):
+            msg = (
+                f"{name}={given} is a number with decimals, in which month 10 "
+                "looks like month 1; give the bound as text, such as '2025-10'."
+            )
+            raise ValueError(msg)  # ruff: ignore[type-check-without-type-error] - an invalid argument is a ValueError here
     low = period_start(str(start)) if start is not None else None
     high: tuple[pd.Timestamp, bool] | None = None
     if end is not None:
         label = str(end)
         bound = period_end(label)
         high = (bound, bound == period_start(label))
+        if low is not None and (low > bound or (low == bound and not high[1])):
+            msg = f"start ({start}) is after end ({end})."
+            raise ValueError(msg)
     return low, high
 
 

@@ -24,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   series. Such codes now raise `ValueError`, which points to `read_tables()`, in
   `get_publication()`, `get_observations()`, the file writers and the command
   line. A code that the bank does not list still gives no rows.
+- A `start` after the `end` raises `ValueError` before any request, in Python and
+  on the command line. `to_csv()`, `to_excel()` and `to_parquet()` found no rows
+  and wrote that over an existing file of the same name: only the header was left,
+  and the command exited with 0. `start` is compared with the end of the period
+  that `end` names, so `start="2025-03", end="2025"` is valid. **A file written
+  with exchanged dates holds only the header**: fetch it again.
+- `--start 2025.10` and `--end 2025.10` mean October. The command line read the
+  month as the number 2025.1 and took it for January. The documented `2025-10` was
+  right. **Fetch again files made with a month written with a dot that ends in
+  10**: they start, or end, in January of that year. In Python, a bound given as
+  such a number (`start=2025.10`, not `start="2025.10"`) raises `ValueError`, as
+  its last zero is lost before the client sees it.
 - Tables of dimensions and values that start with the date column, as time series
   do, are recognised. Payment system statistics (`STASDP`), credit conditions by
   sector (`STACORIS`) and the tables no longer updated (`EXSTA`) hold no time
